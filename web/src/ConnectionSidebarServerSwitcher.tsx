@@ -173,7 +173,7 @@ function ServerSwitcherButton(props: {
         <span className={cn('absolute bottom-1 right-1 size-1.5 rounded-full ring-2 ring-background', phase === 'connected' ? 'bg-emerald-300' : phase === 'connecting' ? 'bg-amber-300' : 'bg-slate-500')} />
       </span>
       <span className="min-w-0 flex-1 truncate text-left text-[13px] font-semibold text-foreground">{nick}</span>
-      {activity.hasUnread ? <span className="size-2 shrink-0 rounded-full bg-primary" aria-hidden /> : null}
+      {activity.hasUnread ? <span className="size-2 shrink-0 rounded-full bg-primary last:mr-2.5" aria-hidden /> : null}
       <ConnectionRouteBadge network={props.connection.network} phase={phase} vpnServer={props.connection.runtime?.vpnServer} embedded />
     </button></AccountMediaProvider>
   );
