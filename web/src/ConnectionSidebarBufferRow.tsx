@@ -150,6 +150,14 @@ export function ConnectionSidebarBufferRow(
 					</ContextMenu.Content>
 				</ContextMenu.Portal>
 			</ContextMenu.Root>
+			<button
+				type="button"
+				aria-label={`Close ${props.buffer.target}`}
+				onClick={props.onClose}
+				className="invisible mr-1.5 flex size-6 shrink-0 items-center justify-center self-center rounded-md text-muted-foreground group-hover:visible group-focus-within:visible hover:bg-white/[0.06] hover:text-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-primary/45"
+			>
+				<X aria-hidden className="size-3.5" />
+			</button>
 		</div>
 	);
 }

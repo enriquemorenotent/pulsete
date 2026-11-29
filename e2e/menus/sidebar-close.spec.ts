@@ -13,7 +13,6 @@ test('conversation rows keep unread counts visible and close from the context me
   const badgeBounds = await count.boundingBox();
   const labelBounds = await row.getByText('help', { exact: true }).boundingBox();
   expect(badgeBounds!.x + badgeBounds!.width).toBeLessThan(labelBounds!.x);
-  await expect(page.getByRole('button', { name: 'Close #help', exact: true })).toHaveCount(0);
   await row.click({ button: 'right' });
   await expect(close).toBeVisible();
   await expect(count).toBeVisible();
@@ -39,3 +38,27 @@ test('conversation rows keep unread counts visible and close from the context me
   await expect(output).toContainText('action=close #help');
   await expect(page.locator('vite-error-overlay')).toHaveCount(0);
 });
+
+for (const target of ['#help', 'Alice']) {
+  test(`closes ${target} from its row with mouse or keyboard`, async ({ page }) => {
+    await page.goto('/e2e/menus/index.html?buffer-menu');
+    const row = page.getByRole('button', { name: `Open ${target} (unread)`, exact: true });
+    const close = page.getByRole('button', { name: `Close ${target}`, exact: true });
+    const output = page.locator('output');
+
+    await expect(close).toBeHidden();
+    await row.hover();
+    await expect(row.getByText('12')).toBeVisible();
+    await close.click();
+    await expect(output).toContainText(`action=close ${target}`);
+
+    await row.click();
+    await expect(output).toContainText(`action=open ${target}`);
+    await page.getByRole('heading', { name: 'Menu regression fixture' }).hover();
+    await expect(close).toBeVisible();
+    await row.press('Tab');
+    await expect(close).toBeFocused();
+    await page.keyboard.press('Enter');
+    await expect(output).toContainText(`action=close ${target}`);
+  });
+}

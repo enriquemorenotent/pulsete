@@ -25,12 +25,13 @@ function Fixture() {
     onJumpChatToLatest: () => setJumps(n => n + 1),
     commandPalette: { open: false, onOpen: () => setPalette(n => n + 1) },
     ...(new URLSearchParams(location.search).has('buffer-menu') ? {
-      sidebar: <ConnectionSidebarBufferRow
-        buffer={makeBuffer({ target: '#help', unread: 12 })}
+      sidebar: <>{[makeBuffer({ target: '#help', unread: 12 }), makeBuffer({ kind: 'query', target: 'Alice', unread: 12 })].map(buffer => <ConnectionSidebarBufferRow
+        key={buffer.target}
+        buffer={buffer}
         dimmed={false} selected={false} icon={Hash} presence={null}
-        onSelect={() => setAction('open #help')}
-        onClose={() => setAction('close #help')}
-      />,
+        onSelect={() => setAction(`open ${buffer.target}`)}
+        onClose={() => setAction(`close ${buffer.target}`)}
+      />)}</>,
     } : {}),
     chat: <div className="flex flex-col gap-6 p-8">
       <h1>Menu regression fixture</h1>

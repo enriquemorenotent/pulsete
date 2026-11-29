@@ -7,7 +7,7 @@ import {
   renderConnectionSidebar,
 } from './helpers/connection-sidebar-test-helpers.js';
 
-test('conversation rows expose a context menu without an inline close button', () => {
+test('conversation rows expose a context menu and an inline close button', () => {
   const network = makeSidebarNetwork();
   const server = makeSidebarBuffer({ id: 'server-1' });
   const channel = makeSidebarBuffer({
@@ -30,5 +30,5 @@ test('conversation rows expose a context menu without an inline close button', (
   const channelButton = markup.match(/<button[^>]*aria-label="Open #help"[^>]*>/)?.[0];
   assert.ok(channelButton);
   assert.match(channelButton, /aria-haspopup="menu"/);
-  assert.doesNotMatch(markup, /aria-label="Close #help"/);
+  assert.match(markup, /aria-label="Close #help"/);
 });
