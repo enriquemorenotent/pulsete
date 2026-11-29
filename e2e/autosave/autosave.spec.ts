@@ -141,9 +141,10 @@ test('DM notes fill the space when pins collapse and return to their content hei
   expect((await editor.boundingBox())!.height).toBeGreaterThan((await sidebar.boundingBox())!.height - 85);
   await summary.click();
   await expect(emptyHint).toBeVisible();
-  expect((await notesSection.boundingBox())!.height).toBe(emptyHeight);
+  await expect.poll(async () => (await notesSection.boundingBox())!.height).toBe(emptyHeight);
   await summary.click();
-  expect((await editor.boundingBox())!.height).toBeGreaterThan((await sidebar.boundingBox())!.height - 85);
+  await expect.poll(async () => (await editor.boundingBox())!.height).toBeGreaterThan((await sidebar.boundingBox())!.height - 85);
+  await expect(emptyHint).toBeHidden();
   const pinsTop = (await summary.boundingBox())!.y;
   await editor.fill('Line of notes\n'.repeat(100));
   await editor.press('Control+End');

@@ -35,7 +35,7 @@ export function QueryProfileSidebar(props: {
           <Pin className="size-3.5 text-muted-foreground" aria-hidden />
           Pinned messages
           <span className="text-xs tabular-nums text-muted-foreground">{pinCount}</span>
-          <ChevronDown className="ml-auto size-3.5 text-muted-foreground transition-transform group-not-open/pins:-rotate-90" aria-hidden />
+          <ChevronDown className="ml-auto size-3.5 text-muted-foreground motion-safe:transition-transform group-not-open/pins:-rotate-90" aria-hidden />
         </summary>
         <p className="text-[11px] text-muted-foreground">Saved on this device</p>
         {props.pinned ? <PinnedMessagesSidebar {...props.pinned} buffer={buffer} embedded /> : null}
