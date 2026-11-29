@@ -47,6 +47,7 @@ export type AppDomainState = {
   friends: FriendState[];
   mutedNicks: MutedNickState[];
   nickEmojis: NickEmojiState[];
+  friendOnlineSince: Record<string, number>;
   friendPresence: Record<string, PresenceStatus>;
   queryPresence: Record<string, PresenceStatus>;
   buffers: BufferState[];
@@ -102,7 +103,7 @@ export type Action =
   | { type: 'upsert-draft'; draft: BufferDraft }
   | { type: 'remove-draft'; bufferId: string }
   | { type: 'complete-browser-storage-import' }
-  | { type: 'friend-presence'; friendId: string; presence: PresenceStatus }
+  | { type: 'friend-presence'; onlineSince?: number; friendId: string; presence: PresenceStatus }
   | { type: 'query-presence'; bufferId: string; presence: PresenceStatus }
   | { type: 'upsert-buffer'; buffer: BufferState; onlyIfOpen?: boolean }
   | { type: 'remove-buffer'; bufferId: string; networkId: string; replacementBufferId?: string }

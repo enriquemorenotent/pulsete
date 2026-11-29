@@ -113,6 +113,7 @@ export const serverMessageSchema = z.discriminatedUnion('type', [
   baseServerSchema.extend({ type: z.literal('browser-storage-import.completed') }),
   baseServerSchema.extend({
     type: z.literal('friend.presence'),
+    onlineSince: z.number().optional(),
     friendId: z.string(),
     presence: presenceStatusSchema,
   }),

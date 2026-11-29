@@ -61,6 +61,7 @@ const toActions = (message: ServerMessage): Action[] => {
     case 'friend.presence':
       return [{
         type: 'friend-presence',
+        onlineSince: message.onlineSince,
         friendId: message.friendId,
         presence: message.presence,
       }];

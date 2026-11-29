@@ -10,6 +10,7 @@ export type ConnectionSidebarProps = {
   railTools?: ReactNode;
   externalAvatarsEnabled?: boolean;
   friends: FriendState[];
+  friendOnlineSince?: Record<string, number>;
   friendPresence: Record<string, PresenceStatus>;
   hideOfflineFriends?: boolean;
   showMedia?: boolean;

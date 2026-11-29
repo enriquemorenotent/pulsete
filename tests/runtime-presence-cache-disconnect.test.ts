@@ -30,9 +30,11 @@ test('runtime clears cached friend presence when a network disconnects', async (
     await waitFor(() => received.some((line) => line === 'ISON Alice'));
     await waitFor(() => runtime.gateway.snapshot().friendPresence[friend.id] === 'online');
 
+    assert.equal(typeof runtime.gateway.snapshot().friendOnlineSince?.[friend.id], 'number');
     runtime.sessions.disconnect(network.id);
     await waitFor(() => runtime.gateway.snapshot().friendPresence[friend.id] === 'offline');
 
+    assert.equal(runtime.gateway.snapshot().friendOnlineSince?.[friend.id], undefined);
     assert.equal(runtime.gateway.snapshot().friendPresence[friend.id], 'offline');
   } finally {
     runtime.sessions.disconnect(network.id);
@@ -69,6 +71,7 @@ test('runtime clears cached friend presence when a watched peer quits', async ()
     connection.consume(':Alice!user@host QUIT :bye\r\n');
 
     await waitFor(() => runtime.gateway.snapshot().friendPresence[friend.id] === 'offline');
+    assert.equal(runtime.gateway.snapshot().friendOnlineSince?.[friend.id], undefined);
     assert.equal(runtime.gateway.snapshot().friendPresence[friend.id], 'offline');
   } finally {
     runtime.sessions.disconnect(network.id);

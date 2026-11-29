@@ -51,5 +51,5 @@ export const observedOnlinePercent = (activity: Pick<WatchlistActivity, 'since' 
     observed += duration;
     if (span.status !== 'offline') online += duration;
   }
-  return observed >= 24 * 60 * 60_000 ? Math.round(100 * online / observed) : null;
+  return observed >= 24 * 60 * 60_000 ? 100 * online / observed : null;
 };

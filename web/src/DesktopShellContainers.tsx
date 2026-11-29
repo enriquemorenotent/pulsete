@@ -78,6 +78,7 @@ export const ConnectionSidebarContainer = memo(function ConnectionSidebarContain
   ui,
 }: SidebarContainerProps) {
   const friends = useAppSelector(selectFriends);
+  const friendOnlineSince = useAppSelector(state => state.domain.friendOnlineSince);
   const friendPresence = useAppSelector(selectFriendPresence);
   const nickEmojis = useAppSelector(selectNickEmojis);
   const queryPresence = useAppSelector(selectQueryPresence);
@@ -90,6 +91,7 @@ export const ConnectionSidebarContainer = memo(function ConnectionSidebarContain
     railMediaToggle,
     railTools,
     friends,
+    friendOnlineSince,
     friendPresence,
     hideOfflineFriends: ui.hideOfflineFriends,
     showMedia,
@@ -111,6 +113,7 @@ export const ConnectionSidebarContainer = memo(function ConnectionSidebarContain
   }), [
     actions,
     externalAvatarsEnabled,
+    friendOnlineSince,
     friendPresence,
     friends,
     showMedia,

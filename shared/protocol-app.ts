@@ -27,6 +27,7 @@ export const appSnapshotSchema = z.object({
   friends: z.array(friendSchema),
   mutedNicks: z.array(mutedNickSchema).default([]),
   nickEmojis: z.array(nickEmojiSchema).default([]),
+  friendOnlineSince: z.record(z.string(), z.number()).optional(),
   friendPresence: z.record(z.string(), presenceStatusSchema),
   queryPresence: z.record(z.string(), presenceStatusSchema).default({}),
   buffers: z.array(bufferSchema),

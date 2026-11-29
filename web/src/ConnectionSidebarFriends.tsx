@@ -16,6 +16,7 @@ const WatchlistActivityDialog = lazy(() => import('./WatchlistActivityDialog.js'
 type ConnectionSidebarFriendsProps = Pick<
 	ConnectionSidebarProps,
 	| 'friends'
+	| 'friendOnlineSince'
 	| 'friendPresence'
 	| 'hideOfflineFriends'
 	| 'nickEmojis'
@@ -146,6 +147,7 @@ export function ConnectionSidebarFriends(props: ConnectionSidebarFriendsProps) {
 							{visibleFriends.map((friend) => (
 								<FriendRow
 									key={friend.id}
+									onlineSince={props.friendOnlineSince?.[friend.id]}
 									percent={percentages[friend.id]}
 									onActivity={() => setActivityFriend(friend)}
 									friend={friend}

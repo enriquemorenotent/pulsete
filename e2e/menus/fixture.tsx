@@ -35,8 +35,9 @@ function Fixture() {
       />)}</>,
     } : {}),
     ...(new URLSearchParams(location.search).has('watchlist') ? {
-      sidebar: <ConnectionSidebarFriends friends={['Mira', 'Alex', 'Jules', 'Ren'].map(nick => ({ id: nick, nick }))}
-        friendPresence={{ Mira: 'online', Jules: 'online' }} nickEmojis={[]} onRemoveFriend={async () => true}
+      sidebar: <ConnectionSidebarFriends friends={['Mira', 'Alex', 'Jules', 'Ren', 'Bea'].map(nick => ({ id: nick, nick }))}
+        friendOnlineSince={{ Mira: Date.now() - 135 * 60_000 }}
+        friendPresence={{ Mira: 'online', Jules: 'away' }} nickEmojis={[]} onRemoveFriend={async () => true}
         onSelectFriend={async () => {}} onToggleHideOfflineFriends={() => {}} />,
     } : {}),
     chat: <div className="flex flex-col gap-6 p-8">

@@ -12,6 +12,7 @@ export const createRuntimeProjectionSnapshot = (
   friendPresence: RuntimeFriendPresenceProjector
 ) => ({
   pendingChannels: connections.flatMap((connection) => connection.listPendingChannels()),
+  friendOnlineSince: friendPresence.snapshotOnlineSince(),
   friendPresence: friendPresence.snapshot(friends),
   queryPresence: friendPresence.snapshotQueries(buffers),
   networkStates: Object.fromEntries(

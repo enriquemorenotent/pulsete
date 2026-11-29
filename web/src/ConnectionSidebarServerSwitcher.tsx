@@ -41,6 +41,7 @@ export function ConnectionSidebarServerSwitcher(
           sectionRef={watchlistLayout.watchlistRef}
           availableHeight={watchlistLayout.availableHeight}
           friends={props.friends}
+          friendOnlineSince={props.friendOnlineSince}
           friendPresence={props.friendPresence}
           hideOfflineFriends={props.hideOfflineFriends}
           nickEmojis={props.nickEmojis}

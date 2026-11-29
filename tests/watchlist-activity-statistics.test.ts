@@ -145,3 +145,12 @@ test('watchlist estimate needs 24 observed hours and excludes gaps and duplicate
   assert.equal(observedOnlinePercent(data(intervals)), 50);
   assert.equal(observedOnlinePercent(data([interval(start, 24 * hour, 'offline')])), 0);
 });
+
+test('a brief online interval retains its share of observed time', () => {
+  const day = 24 * hour;
+  const online = 60_000;
+  assert.equal(observedOnlinePercent(data([
+    interval(start, online, 'online'),
+    interval(start + online, day - online, 'offline'),
+  ])), 100 * online / day);
+});

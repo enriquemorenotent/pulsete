@@ -8,12 +8,14 @@ export class RuntimeFriendPresenceProjector {
   constructor(private readonly getRules: (networkId: string) => IrcServerRules = () => defaultIrcServerRules) {}
   private readonly friendPresenceByNetwork = new Map<string, Map<string, PresenceStatus>>();
   private readonly friendPresenceCache = new Map<string, PresenceStatus>();
+  private readonly onlineSince = new Map<string, number>();
   private readonly queryPresenceCache = new Map<string, PresenceStatus>();
   private readonly disconnectedQueryNetworks = new Set<string>();
 
   clearAll() {
     this.friendPresenceByNetwork.clear();
     this.friendPresenceCache.clear();
+    this.onlineSince.clear();
     this.queryPresenceCache.clear();
     this.disconnectedQueryNetworks.clear();
   }
@@ -34,6 +36,7 @@ export class RuntimeFriendPresenceProjector {
 
   deleteFriendPresenceCache(friendId: string) {
     this.friendPresenceCache.delete(friendId);
+    this.onlineSince.delete(friendId);
   }
 
   project(
@@ -75,6 +78,10 @@ export class RuntimeFriendPresenceProjector {
     ) as Record<string, PresenceStatus>;
   }
 
+  snapshotOnlineSince() {
+    return Object.fromEntries(this.onlineSince);
+  }
+
   snapshotQueries(buffers: BufferState[]): Record<string, PresenceStatus> {
     return Object.fromEntries(
       buffers
@@ -95,10 +102,16 @@ export class RuntimeFriendPresenceProjector {
       if (this.friendPresenceCache.get(friend.id) === presence) {
         continue;
       }
+      if (presence === 'offline') {
+        this.onlineSince.delete(friend.id);
+      } else if (!this.onlineSince.has(friend.id)) {
+        this.onlineSince.set(friend.id, Date.now());
+      }
       this.friendPresenceCache.set(friend.id, presence);
       messages.push({
         type: 'friend.presence',
         friendId: friend.id,
+        onlineSince: this.onlineSince.get(friend.id),
         presence,
       });
     }
@@ -106,7 +119,7 @@ export class RuntimeFriendPresenceProjector {
       if (friendId in nextPresence) {
         continue;
       }
-      this.friendPresenceCache.delete(friendId);
+      this.deleteFriendPresenceCache(friendId);
     }
     for (const [bufferId, presence] of Object.entries(nextQueryPresence)) {
       const previous = this.queryPresenceCache.get(bufferId) ?? null;

@@ -63,14 +63,18 @@ export const reduceConversationDomain = (
       friends.push(action.friend);
       return { ...domain, friends: sortFriends(friends) };
     }
-    case 'remove-friend':
+    case 'remove-friend': {
+      const friendOnlineSince = { ...domain.friendOnlineSince };
+      delete friendOnlineSince[action.friendId];
       return {
         ...domain,
+        friendOnlineSince,
         friends: domain.friends.filter((friend) => friend.id !== action.friendId),
         friendPresence: Object.fromEntries(
           Object.entries(domain.friendPresence).filter(([friendId]) => friendId !== action.friendId)
         ),
       };
+    }
     case 'upsert-muted-nick': {
       const mutedNicks = domain.mutedNicks.filter((mutedNick) => mutedNick.id !== action.mutedNick.id);
       mutedNicks.push(action.mutedNick);
@@ -91,17 +95,22 @@ export const reduceConversationDomain = (
         ...domain,
         nickEmojis: domain.nickEmojis.filter((nickEmoji) => nickEmoji.id !== action.nickEmojiId),
       };
-    case 'friend-presence':
-      if (domain.friendPresence[action.friendId] === action.presence) {
+    case 'friend-presence': {
+      if (domain.friendPresence[action.friendId] === action.presence && domain.friendOnlineSince[action.friendId] === action.onlineSince) {
         return null;
       }
+      const friendOnlineSince = { ...domain.friendOnlineSince };
+      if (action.onlineSince === undefined) delete friendOnlineSince[action.friendId];
+      else friendOnlineSince[action.friendId] = action.onlineSince;
       return {
         ...domain,
+        friendOnlineSince,
         friendPresence: {
           ...domain.friendPresence,
           [action.friendId]: action.presence,
         },
       };
+    }
     case 'query-presence':
       return {
         ...domain,
