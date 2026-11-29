@@ -28,8 +28,8 @@ export function ConnectionSidebarServerSwitcher(
   return (
     <section className="flex min-h-0 flex-1 flex-col overflow-hidden">
       <div className="flex max-h-[40%] min-h-0 shrink-0 flex-col border-b border-white/5 px-3 py-3">
-        <h2 className="mb-2 text-[11px] font-medium uppercase tracking-[0.1em] text-muted-foreground">Accounts</h2>
-        <div className="flex min-h-0 flex-col gap-1 overflow-y-auto overflow-x-hidden p-0.5" aria-label="Open accounts">
+        <h2 className="mb-2 text-[11px] font-medium uppercase tracking-[0.1em] text-muted-foreground">Networks</h2>
+        <div className="flex min-h-0 flex-col gap-1 overflow-y-auto overflow-x-hidden p-0.5" role="group" aria-label="Open networks">
           {props.connections.map((connection) => (
             <ServerSwitcherButton key={connection.network.id} connection={connection} active={connection.network.id === activeConnection?.network.id} showMedia={props.showMedia} externalAvatarsEnabled={props.externalAvatarsEnabled} onSelect={() => (props.onSwitchNetwork ?? props.onSelectNetwork)(connection.network)} />
           ))}
@@ -162,20 +162,38 @@ function ServerSwitcherButton(props: {
     if (props.active) buttonRef.current?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
   }, [props.active]);
   const activity = resolveConnectionActivity(props.connection);
-  const nick = props.connection.labelParts.nick;
+  const { name } = props.connection.labelParts;
+  const initials = [...name].slice(0, 2).join('').toUpperCase();
   const phase = props.connection.runtime?.phase ?? 'offline';
   const statusLabel = phase === 'connected' ? 'Connected' : phase === 'connecting' ? 'Connecting' : 'Offline';
   const serverImage = props.showMedia === false ? null : resolveNetworkServerImage(props.connection.network, props.externalAvatarsEnabled === true);
   return (
-    <AccountMediaProvider network={props.connection.network} runtime={props.connection.runtime}><button ref={buttonRef} type="button" className={cn('relative flex w-full min-w-0 shrink-0 items-center gap-2.5 rounded-lg p-0 text-sm ring-1 ring-inset ring-border outline-none focus-visible:ring-2 focus-visible:ring-primary', props.active ? 'bg-primary/10 text-primary' : 'text-muted-foreground hover:bg-white/5 hover:text-foreground')} onClick={props.onSelect} aria-label={`Open ${props.connection.labelParts.name}${activity.hasUnread ? ' (unread)' : ''}`} aria-description={[statusLabel, connectionRouteLabel(props.connection.network, phase, props.connection.runtime?.vpnServer)].filter(Boolean).join(' · ')} title={`${props.connection.labelParts.name} · ${nick} · ${statusLabel}`} aria-pressed={props.active}>
-      <span aria-hidden className={cn('relative flex size-8 shrink-0 items-center justify-center overflow-hidden rounded-lg border text-sm font-semibold', props.active ? 'border-primary/60 bg-primary/20 text-primary' : 'border-border bg-secondary text-foreground')}>
-        {serverImage ? <ConnectionSidebarServerIcon networkId={props.connection.network.id} className="absolute inset-0 size-full" iconUrl={serverImage.url} runtime={props.connection.runtime} fallbackLabel={nick.slice(0, 2).toUpperCase()} /> : nick.slice(0, 2).toUpperCase()}
-        <span className={cn('absolute bottom-1 right-1 size-1.5 rounded-full ring-2 ring-background', phase === 'connected' ? 'bg-emerald-300' : phase === 'connecting' ? 'bg-amber-300' : 'bg-slate-500')} />
-      </span>
-      <span className="min-w-0 flex-1 truncate text-left text-[13px] font-semibold text-foreground">{nick}</span>
-      {activity.hasUnread ? <span className="size-2 shrink-0 rounded-full bg-primary last:mr-2.5" aria-hidden /> : null}
-      <ConnectionRouteBadge network={props.connection.network} phase={phase} vpnServer={props.connection.runtime?.vpnServer} embedded />
-    </button></AccountMediaProvider>
+    <AccountMediaProvider network={props.connection.network} runtime={props.connection.runtime}>
+      <button
+        ref={buttonRef}
+        type="button"
+        className={cn(
+          'relative flex w-full min-w-0 shrink-0 items-center gap-2.5 rounded-lg p-0 text-sm ring-1 ring-inset ring-border outline-none focus-visible:ring-2 focus-visible:ring-primary',
+          props.active ? 'bg-primary/10 text-primary' : 'text-muted-foreground hover:bg-white/5 hover:text-foreground',
+        )}
+        onClick={props.onSelect}
+        aria-label={`Open ${name}${activity.hasUnread ? ' (unread)' : ''}`}
+        aria-description={[statusLabel, connectionRouteLabel(props.connection.network, phase, props.connection.runtime?.vpnServer)].filter(Boolean).join(' · ')}
+        title={`${name} · ${statusLabel}`}
+        aria-pressed={props.active}
+      >
+        <span aria-hidden className={cn(
+          'relative flex size-8 shrink-0 items-center justify-center overflow-hidden rounded-lg border text-sm font-semibold',
+          props.active ? 'border-primary/60 bg-primary/20 text-primary' : 'border-border bg-secondary text-foreground',
+        )}>
+          {serverImage ? <ConnectionSidebarServerIcon networkId={props.connection.network.id} className="absolute inset-0 size-full" iconUrl={serverImage.url} runtime={props.connection.runtime} fallbackLabel={initials} /> : initials}
+          <span className={cn('absolute bottom-1 right-1 size-1.5 rounded-full ring-2 ring-background', phase === 'connected' ? 'bg-emerald-300' : phase === 'connecting' ? 'bg-amber-300' : 'bg-slate-500')} />
+        </span>
+        <span className="min-w-0 flex-1 truncate text-left text-[13px] font-semibold text-foreground">{name}</span>
+        {activity.hasUnread ? <span className="size-2 shrink-0 rounded-full bg-primary last:mr-2.5" aria-hidden /> : null}
+        <ConnectionRouteBadge network={props.connection.network} phase={phase} vpnServer={props.connection.runtime?.vpnServer} embedded />
+      </button>
+    </AccountMediaProvider>
   );
 }
 

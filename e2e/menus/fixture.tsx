@@ -1,9 +1,11 @@
 import { useState } from 'react';
 import { createRoot } from 'react-dom/client';
+import { Hash } from 'lucide-react';
 import { NicklistPanel } from '../../web/src/NicklistPanel.js';
-import { makeNetwork } from '../../tests/chat-pane.test.fixtures.js';
+import { makeBuffer, makeNetwork } from '../../tests/chat-pane.test.fixtures.js';
 import { noopContactRuleHandlers } from '../../tests/chat-pane.test.renderers.js';
 import { AssistantIndexIndicator } from '../../web/src/AssistantIndexIndicator.js';
+import { ConnectionSidebarBufferRow } from '../../web/src/ConnectionSidebarBufferRow.js';
 import { DesktopShellLayout } from '../../web/src/DesktopShellLayout.js';
 import { ChatPaneHeaderActionMenu } from '../../web/src/ChatPaneHeaderActionMenu.js';
 import { QueryAvatarOptionsMenu } from '../../web/src/QueryAvatarOptionsMenu.js';
@@ -22,6 +24,14 @@ function Fixture() {
     indexProgress: new URLSearchParams(location.search).has('index-progress') ? <AssistantIndexIndicator /> : undefined,
     onJumpChatToLatest: () => setJumps(n => n + 1),
     commandPalette: { open: false, onOpen: () => setPalette(n => n + 1) },
+    ...(new URLSearchParams(location.search).has('buffer-menu') ? {
+      sidebar: <ConnectionSidebarBufferRow
+        buffer={makeBuffer({ target: '#help', unread: 12 })}
+        dimmed={false} selected={false} icon={Hash} presence={null}
+        onSelect={() => setAction('open #help')}
+        onClose={() => setAction('close #help')}
+      />,
+    } : {}),
     chat: <div className="flex flex-col gap-6 p-8">
       <h1>Menu regression fixture</h1>
       <output>{`jumps=${jumps}; palette=${palette}; action=${action}`}</output>

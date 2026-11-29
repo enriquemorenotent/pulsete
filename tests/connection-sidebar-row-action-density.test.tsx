@@ -7,7 +7,7 @@ import {
   renderConnectionSidebar,
 } from './helpers/connection-sidebar-test-helpers.js';
 
-test('sidebar row actions are visually quiet until hover or keyboard focus', () => {
+test('conversation rows expose a context menu without an inline close button', () => {
   const network = makeSidebarNetwork();
   const server = makeSidebarBuffer({ id: 'server-1' });
   const channel = makeSidebarBuffer({
@@ -25,14 +25,10 @@ test('sidebar row actions are visually quiet until hover or keyboard focus', () 
   });
 
   assert.match(markup, /aria-label="Disconnect Cuff-Link"/);
-  assert.match(markup, /aria-label="Account actions for Cuff-Link"/);
-  assert.match(markup, /aria-label="Close #help"/);
+  assert.match(markup, /aria-label="Network actions for Cuff-Link"/);
   assert.match(markup, /aria-label="Remove alice from watchlist"/);
-  assert.match(markup, /opacity-0/);
-  assert.match(markup, /absolute right-1\.5 top-1\/2 z-20/);
-  assert.match(markup, /group-hover:opacity-100/);
-  assert.match(markup, /group-focus-within:opacity-100/);
-  assert.doesNotMatch(markup, /group-hover:w-7/);
-  assert.doesNotMatch(markup, /group-hover:mr-1\.5/);
-	assert.match(markup, /focus-visible:ring-primary\/45/);
+  const channelButton = markup.match(/<button[^>]*aria-label="Open #help"[^>]*>/)?.[0];
+  assert.ok(channelButton);
+  assert.match(channelButton, /aria-haspopup="menu"/);
+  assert.doesNotMatch(markup, /aria-label="Close #help"/);
 });

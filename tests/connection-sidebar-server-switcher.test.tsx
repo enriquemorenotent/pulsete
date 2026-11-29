@@ -33,8 +33,13 @@ test('connection sidebar shows all servers but only the active server tabs', () 
     selection: { kind: 'buffer', bufferId: 'alpha-server' },
   });
 
+  assert.match(markup, /<h2[^>]*>Networks<\/h2>/);
+  assert.match(markup, /role="group" aria-label="Open networks"/);
   assert.match(markup, /aria-label="Open Alpha"/);
   assert.match(markup, /aria-label="Open Beta"/);
+  assert.match(markup, />Alpha<\/span>/);
+  assert.match(markup, />Beta<\/span>/);
+  assert.doesNotMatch(markup, />sofia<\/span>/);
   assert.match(markup, /aria-pressed="true"/);
   assert.doesNotMatch(markup, /absolute right-0\.5 top-0\.5 size-2 rounded-full bg-primary/);
   assert.doesNotMatch(markup, /rounded-r-full bg-primary/);
@@ -44,7 +49,7 @@ test('connection sidebar shows all servers but only the active server tabs', () 
   assert.match(markup, /class="min-w-0 w-full"/);
   assert.match(markup, /aria-label="Connect Alpha"/);
   assert.match(markup, /lucide-plug/);
-  assert.match(markup, /aria-label="Account actions for Alpha"/);
+  assert.match(markup, /aria-label="Network actions for Alpha"/);
   assert.doesNotMatch(markup, /group-hover:pointer-events-auto/);
   assert.match(markup, /aria-label="Open #alpha"/);
   assert.doesNotMatch(markup, /aria-label="Open #beta"/);
@@ -68,7 +73,7 @@ test('connection sidebar puts server actions in the server header', () => {
   assert.match(markup, /aria-label="Disconnect Alpha"/);
   assert.match(markup, /title="Disconnect"/);
   assert.match(markup, /lucide-unplug/);
-  assert.match(markup, /aria-label="Account actions for Alpha"/);
+  assert.match(markup, /aria-label="Network actions for Alpha"/);
   assert.doesNotMatch(markup, /group-hover:pointer-events-auto/);
 });
 
@@ -135,7 +140,7 @@ test('connection sidebar renders assigned server images when media is shown', ()
   assertProxiedMedia(markup, 'img', 'https://example.test/alpha.png');
   assert.match(markup, /aria-label="Open Alpha"/);
   assert.match(markup, /grayscale/);
-  assert.match(markup, /aria-label="Account actions for Alpha"/);
+  assert.match(markup, /aria-label="Network actions for Alpha"/);
   assert.doesNotMatch(markup, /aria-label="Copy server image URL"/);
   assert.match(markup, /referrerPolicy="no-referrer"/);
 });

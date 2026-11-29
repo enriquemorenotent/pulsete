@@ -1,3 +1,47 @@
+.conversation-context {
+  display: flex;
+  flex-direction: column;
+
+  > .conversation-notes {
+    display: flex;
+    flex: 0 0 auto;
+    flex-direction: column;
+    min-height: 0;
+  }
+
+  > .conversation-notes::details-content {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    overflow-y: auto;
+  }
+
+  &:has(> .conversation-pins:not([open])) > .conversation-notes[open] {
+    flex: 1 1 auto;
+  }
+
+  > .conversation-pins {
+    flex: none;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .conversation-notes {
+    transition: flex-grow 200ms ease, flex-shrink 200ms ease;
+  }
+
+  .conversation-pins::details-content {
+    interpolate-size: allow-keywords;
+    block-size: 0;
+    overflow: clip;
+    transition: block-size 200ms ease, content-visibility 200ms allow-discrete;
+  }
+
+  .conversation-pins[open]::details-content {
+    block-size: auto;
+  }
+}
+
 .markdown-notes {
   @apply whitespace-pre-wrap break-words;
 

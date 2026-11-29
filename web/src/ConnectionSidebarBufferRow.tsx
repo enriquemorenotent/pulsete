@@ -1,7 +1,9 @@
 import { useEffect, useRef, type ComponentType } from 'react';
 import { X } from 'lucide-react';
+import { ContextMenu } from 'radix-ui';
 import type { BufferState, PresenceStatus } from '../../shared/protocol-chat.js';
 import { cn } from '@/lib/utils.js';
+import { containOverlayKeyDown } from './components/ui/overlay-keyboard.js';
 import { resolveBufferActivityState } from './transcript/unread-state.js';
 import {
 	connectionSidebarLabelClass,
@@ -58,94 +60,97 @@ export function ConnectionSidebarBufferRow(
 				variant: 'selector',
 			})}
 		>
-			<button
-				className="flex min-h-9 min-w-0 flex-1 items-center gap-2 rounded-lg py-1 pl-2.5 pr-10 text-left outline-none focus-visible:ring-1 focus-visible:ring-primary/55"
-				onClick={props.onSelect}
-				aria-label={resolveBufferAriaLabel(
-					props.buffer.target,
-					props.presence,
-					activity.hasUnread,
-				)}
-			>
-				{isQuery ? (
-					<span className="relative flex size-7 shrink-0">
-						<UserAvatar
-							className={cn(
-								'size-7 rounded-md text-[10px] font-semibold text-[#111318]',
-								avatarTone(props.buffer.target),
+			<ContextMenu.Root>
+				<ContextMenu.Trigger asChild aria-haspopup="menu">
+					<button
+						type="button"
+						className="flex min-h-9 min-w-0 flex-1 items-center gap-3 rounded-lg py-1 pl-2.5 pr-1.5 text-left outline-none focus-visible:ring-1 focus-visible:ring-primary/55"
+						onClick={props.onSelect}
+						aria-label={resolveBufferAriaLabel(
+							props.buffer.target,
+							props.presence,
+							activity.hasUnread,
+						)}
+					>
+						<span className={cn('relative flex shrink-0 items-center justify-center', isQuery ? 'size-7' : 'size-4')}>
+							{isQuery ? (
+								<UserAvatar
+									className={cn(
+										'size-7 rounded-md text-[10px] font-semibold text-[#111318]',
+										avatarTone(props.buffer.target),
+									)}
+									customAvatarUrl={visibleCustomAvatarUrl}
+									enabled={props.userAvatarsVisible !== false}
+									placeholder="initial"
+									shape="square"
+									showPlaceholderWhenDisabled
+									user={{
+										account: null,
+										host: null,
+										identity: props.buffer.peerIdentity,
+										ircCloudAvatarId: props.buffer.ircCloudAvatarId,
+										nick: props.buffer.target,
+										username: null,
+									}}
+								/>
+							) : (
+								<Icon
+									className={cn(
+										'size-4 shrink-0',
+										props.selected ? 'text-primary' : 'text-[#929aa5]',
+									)}
+								/>
 							)}
-							customAvatarUrl={visibleCustomAvatarUrl}
-							enabled={props.userAvatarsVisible !== false}
-							placeholder="initial"
-							shape="square"
-							showPlaceholderWhenDisabled
-							user={{
-								account: null,
-								host: null,
-								identity: props.buffer.peerIdentity,
-								ircCloudAvatarId: props.buffer.ircCloudAvatarId,
-								nick: props.buffer.target,
-								username: null,
-							}}
-						/>
-						{activity.hasUnread ? (
-							<UnreadIconBadge count={unreadCount} />
-						) : null}
-						{props.presence && props.presence !== 'pending' ? (
-							<span
-								aria-hidden
-								className={cn(
-									'absolute -bottom-0.5 -right-0.5 size-2.5 rounded-full shadow-[0_0_0_2px_#15181d]',
-									presenceDotTone(props.presence),
-								)}
-							/>
-						) : null}
-					</span>
-				) : (
-					<span className="relative flex size-4 shrink-0 items-center justify-center">
-						<Icon
-							className={cn(
-								'size-4 shrink-0',
-								props.selected ? 'text-primary' : 'text-[#929aa5]',
-							)}
-						/>
-						{activity.hasUnread ? (
-							<UnreadIconBadge count={unreadCount} />
-						) : null}
-					</span>
-				)}
-				<span
-					className={cn(
-						connectionSidebarLabelClass(activity, {
-							selected: props.selected,
-						}),
-						'block min-w-0 flex-1 text-[13px]',
-					)}
-				>
-					{displayBufferTarget(props.buffer)}
-					{props.emoji ? (
-						<span className="ml-1 text-[12px] leading-none" aria-hidden>
-							{props.emoji}
+							{activity.hasUnread ? (
+								<span aria-hidden className="absolute -right-2.5 -top-1.5 inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-[#3a414b] px-1 font-mono text-[9px] font-semibold leading-none text-[#dce1e6] shadow-[0_0_0_2px_#15181d]">
+									{unreadCount}
+								</span>
+							) : null}
+							{isQuery && props.presence && props.presence !== 'pending' ? (
+								<span
+									aria-hidden
+									className={cn(
+										'absolute -bottom-0.5 -right-0.5 size-2.5 rounded-full shadow-[0_0_0_2px_#15181d]',
+										presenceDotTone(props.presence),
+									)}
+								/>
+							) : null}
 						</span>
-					) : null}
-				</span>
-			</button>
-			<button
-				className="absolute right-1.5 top-1/2 z-20 flex size-6 -translate-y-1/2 items-center justify-center rounded-md text-muted-foreground opacity-0 hover:bg-white/[0.06] hover:text-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-primary/45 group-hover:opacity-100 group-focus-within:opacity-100"
-				onClick={props.onClose}
-				aria-label={`Close ${props.buffer.target}`}
-			>
-				<X className="size-3" />
-			</button>
+						<span
+							className={cn(
+								connectionSidebarLabelClass(activity, {
+									selected: props.selected,
+								}),
+								'block min-w-0 flex-1 text-[13px]',
+							)}
+						>
+							{displayBufferTarget(props.buffer)}
+							{props.emoji ? (
+								<span className="ml-1 text-[12px] leading-none" aria-hidden>
+									{props.emoji}
+								</span>
+							) : null}
+						</span>
+					</button>
+				</ContextMenu.Trigger>
+				<ContextMenu.Portal>
+					<ContextMenu.Content
+						aria-label={`Actions for ${props.buffer.target}`}
+						collisionPadding={8}
+						onKeyDown={containOverlayKeyDown}
+						className="z-50 min-w-32 rounded-xl border border-border bg-popover p-1 text-popover-foreground shadow-lg outline-none"
+					>
+						<ContextMenu.Item
+							onSelect={props.onClose}
+							className="flex cursor-pointer select-none items-center gap-2 rounded-lg px-2.5 py-2 text-xs outline-none data-[highlighted]:bg-accent"
+						>
+							<X aria-hidden className="size-3.5" />
+							Close
+						</ContextMenu.Item>
+					</ContextMenu.Content>
+				</ContextMenu.Portal>
+			</ContextMenu.Root>
 		</div>
-	);
-}
-
-function UnreadIconBadge(props: { count: number }) {
-	return (
-		<span className="absolute -right-2.5 -top-1.5 inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-[#3a414b] px-1 font-mono text-[9px] font-semibold leading-none text-[#dce1e6] shadow-[0_0_0_2px_#15181d]">
-			{props.count}
-		</span>
 	);
 }
 

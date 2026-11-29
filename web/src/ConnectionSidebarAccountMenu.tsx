@@ -28,7 +28,7 @@ export function ConnectionSidebarAccountMenu(props: {
       onOpenChange={setPreviewOpen}
       href={props.imageUrl}
       label={imageLabel}
-      description="Full-size account profile picture."
+      description="Full-size network profile picture."
       onCloseAutoFocus={(event) => {
         event.preventDefault();
         menuButtonRef.current?.focus();
@@ -40,8 +40,8 @@ export function ConnectionSidebarAccountMenu(props: {
             ref={menuButtonRef}
             type="button"
             className="flex size-7 items-center justify-center rounded-md text-muted-foreground outline-none hover:bg-white/5 hover:text-foreground focus-visible:ring-1 focus-visible:ring-primary/45 data-[state=open]:bg-white/5"
-            aria-label={`Account actions for ${props.name}`}
-            title="Account actions"
+            aria-label={`Network actions for ${props.name}`}
+            title="Network actions"
           >
             <Ellipsis className="size-4" />
           </button>
@@ -76,7 +76,7 @@ export function ConnectionSidebarAccountMenu(props: {
             ) : null}
             <DropdownMenu.Item className={menuItemClass} onSelect={props.onClose}>
               <X className="size-3.5" />
-              Close account
+              Close network
             </DropdownMenu.Item>
             </DropdownMenu.Group>
           </DropdownMenu.Content>

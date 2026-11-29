@@ -31,7 +31,8 @@ for (const surface of ['Account picture', 'User avatar', 'DM profile picture', '
     await expect(dialog).toBeVisible();
     await page.locator('[data-state="open"].fixed.inset-0').click({ position: { x: 5, y: 5 } });
     await expect(dialog).toHaveCount(0);
-    await page.getByRole('button', { name: 'Account actions for No picture', exact: true }).click();
+    await page.getByRole('button', { name: 'Network actions for No picture', exact: true }).click();
+    await expect(page.getByRole('menuitem', { name: 'Close network', exact: true })).toBeVisible();
     await expect(page.getByRole('menuitem', { name: 'View profile picture', exact: true })).toHaveCount(0);
     await expect(page.locator('vite-error-overlay')).toHaveCount(0);
     expect(errors).toEqual([]);
