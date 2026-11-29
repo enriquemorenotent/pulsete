@@ -173,7 +173,8 @@ a successful candidate run on `main`, matching verification results, commit,
 package metadata and checksum. It refuses promotion if the published baseline
 has changed: build and test a new candidate in that case. Existing release
 records and tags cannot be replaced. Direct tag pushes no longer publish.
-Both candidate builds and promotion require the shared CI checks to pass.
+The candidate build runs the shared CI checks. Promotion reuses that result
+only when its commit matches the successful candidate and the package checksum matches.
 
 Promotion uploads the exact tested package, then publishes that same version
 and checksum to signed APT. A final Ubuntu container installs the retained old

@@ -9,6 +9,10 @@ jq -e '.conclusion == "success" and .status == "completed"
   and .path == ".github/workflows/desktop-release.yml"' run.json
 commit="$(jq -r '.head_sha' run.json)"
 [[ "$commit" =~ ^[0-9a-f]{40}$ ]]
+if [[ "$commit" != "$GITHUB_SHA" ]]; then
+  echo "Run promotion from a branch pointing to candidate commit $commit." >&2
+  exit 1
+fi
 gh api "repos/$GH_REPO/contents/package.json?ref=$commit" \
   --jq '.content' | base64 --decode > package.json
 version="$(jq -r '.version' package.json)"

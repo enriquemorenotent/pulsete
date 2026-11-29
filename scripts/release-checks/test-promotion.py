@@ -72,11 +72,11 @@ class PromotionTests(unittest.TestCase):
         (stage / 'control').write_text(f'Package: pulsete\nVersion: {version}\nArchitecture: amd64\nMaintainer: Test <test@example.com>\nDescription: test fixture\n')
         subprocess.run(['dpkg-deb', '--build', str(stage.parent), str(target)], check=True, capture_output=True)
 
-    def promote(self, success=False):
+    def promote(self, success=False, promotion_commit=COMMIT):
         (self.fixture / 'verification/verification.json').write_text(json.dumps(self.report))
         (self.fixture / 'run.json').write_text(json.dumps(self.run))
         env = dict(os.environ, PATH=f'{self.root}:{os.environ["PATH"]}', FIXTURE=str(self.fixture),
-                   GH_REPO='test/repo', CANDIDATE_RUN_ID='123', EXPECTED_SHA256=self.digest,
+                   GITHUB_SHA=promotion_commit, GH_REPO='test/repo', CANDIDATE_RUN_ID='123', EXPECTED_SHA256=self.digest,
                    GITHUB_OUTPUT=str(self.work / 'outputs'))
         result = subprocess.run(['bash', str(SCRIPT)], cwd=self.work, env=env, capture_output=True, text=True)
         self.assertEqual(result.returncode == 0, success, result.stdout + result.stderr)
@@ -97,6 +97,9 @@ class PromotionTests(unittest.TestCase):
     def test_failed_run(self):
         self.run['conclusion'] = 'failure'
         self.promote()
+
+    def test_promotion_from_different_commit(self):
+        self.promote(promotion_commit='b' * 40)
 
     def test_wrong_commit(self):
         self.report['commit'] = 'b' * 40
