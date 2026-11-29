@@ -156,6 +156,7 @@ export type RuntimeHttpApi = {
     search: RuntimeConversationMutations['searchLogs'];
   };
   friends: {
+    onlinePercentages(): Record<string, number | null>;
     activity(friendId: string): WatchlistActivity;
     add: RuntimeFriendMutations['upsertFriend'];
     remove: RuntimeFriendMutations['removeFriend'];

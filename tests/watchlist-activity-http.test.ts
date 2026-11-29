@@ -13,6 +13,9 @@ test('activity endpoint receives real IRC observations and preserves history aft
   const network = c.storage.networks.upsert(createNetworkInput({ host: '127.0.0.1', port: irc.port }));
   const friend = c.runtime.friends.upsertFriend('Alice').friend;
   try {
+    const summaries = await requestJson(c.port, 'GET', '/api/friends/online-percentages');
+    assert.equal(summaries.status, 200);
+    assert.deepEqual(summaries.json, { [friend.id]: null });
     const empty = await requestJson(c.port, 'GET', `/api/friends/${friend.id}/activity`);
     assert.equal(empty.status, 200);
     assert.deepEqual(empty.json.intervals, []);

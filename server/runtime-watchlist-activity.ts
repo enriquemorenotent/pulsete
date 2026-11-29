@@ -6,6 +6,8 @@ import type { StorageFriendsRepository } from './storage-friends-repository.js';
 import type { StorageNetworksRepository } from './storage-networks-repository.js';
 import { notFound } from './app-error.js';
 
+import { observedOnlinePercent } from '../shared/watchlist-activity-timeline.js';
+
 type Observation = {
   id: number;
   friendId: string;
@@ -128,6 +130,15 @@ export class RuntimeWatchlistActivity {
     for (const [key, observation] of this.active) {
       if (observation.friendId === friendId) this.active.delete(key);
     }
+  }
+
+  onlinePercentages(): Record<string, number | null> {
+    this.tick();
+    const until = this.now();
+    const since = until - activityRetentionMs;
+    return Object.fromEntries(this.friends.list().map(({ id }) => [
+      id, observedOnlinePercent({ since, until, intervals: this.friends.activity.list(id, since) }),
+    ]));
   }
 
   read(friendId: string): WatchlistActivity {

@@ -44,6 +44,8 @@ export type BufferHistoryPayload = {
 };
 
 export const api = {
+  watchlistOnlinePercentages: (signal: AbortSignal) =>
+    apiRequest<Record<string, number | null>>('/api/friends/online-percentages', { signal }),
   watchlistActivity: (friendId: string, signal?: AbortSignal) =>
     apiRequest<WatchlistActivity>(`/api/friends/${encodeURIComponent(friendId)}/activity`, { signal }),
   updatePreferences: (patch: WorkspacePreferencesPatch) =>

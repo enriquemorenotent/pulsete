@@ -1,5 +1,5 @@
 import type { FriendState } from '../../shared/protocol-chat.js';
-import { lazy, Suspense, useId, useState } from 'react';
+import { lazy, Suspense, useEffect, useId, useState } from 'react';
 import { ChevronRight, Eye, EyeOff } from 'lucide-react';
 import type { PresenceStatus } from '../../shared/protocol-chat.js';
 import { Button } from '@/components/ui/button.js';
@@ -7,6 +7,9 @@ import type { ConnectionSidebarProps } from './connection-sidebar-types.js';
 import { FriendRow } from './ConnectionSidebarFriendRow.js';
 import { resolveUniqueNickEmoji } from './nick-emoji-utils.js';
 import { cn } from '@/lib/utils.js';
+
+import { api } from './client.js';
+import { Tooltip } from 'radix-ui';
 
 const WatchlistActivityDialog = lazy(() => import('./WatchlistActivityDialog.js').then((module) => ({ default: module.WatchlistActivityDialog })));
 
@@ -55,8 +58,28 @@ export function ConnectionSidebarFriends(props: ConnectionSidebarFriendsProps) {
 		: [...activeFriends, ...offlineFriends];
 	const expanded = expandedOverride ?? (variant === 'panel' || visibleFriends.length > 0);
 
+	const [percentages, setPercentages] = useState<Record<string, number | null>>({});
+	const watchlistKey = expanded ? JSON.stringify(props.friends.map(friend => friend.id)) : '[]';
+	useEffect(() => {
+		if (watchlistKey === '[]') return;
+		const controller = new AbortController();
+		let timer: ReturnType<typeof setTimeout>;
+		async function refresh() {
+			try {
+				const result = await api.watchlistOnlinePercentages(controller.signal);
+				if (!controller.signal.aborted) setPercentages(result);
+			} catch {
+				if (!controller.signal.aborted) setPercentages({});
+			} finally {
+				if (!controller.signal.aborted) timer = setTimeout(refresh, 5 * 60_000);
+			}
+		}
+		void refresh();
+		return () => { controller.abort(); clearTimeout(timer); };
+	}, [watchlistKey]);
+
 	return (
-		<>
+		<Tooltip.Provider delayDuration={250}>
 			{activityFriend && props.friends.some((friend) => friend.id === activityFriend.id) && <Suspense fallback={null}><WatchlistActivityDialog key={activityFriend.id} friend={activityFriend} onClose={() => setActivityFriend(null)} /></Suspense>}
 			<section
 				ref={props.sectionRef}
@@ -123,6 +146,7 @@ export function ConnectionSidebarFriends(props: ConnectionSidebarFriendsProps) {
 							{visibleFriends.map((friend) => (
 								<FriendRow
 									key={friend.id}
+									percent={percentages[friend.id]}
 									onActivity={() => setActivityFriend(friend)}
 									friend={friend}
 									presence={resolvePresence(
@@ -141,7 +165,7 @@ export function ConnectionSidebarFriends(props: ConnectionSidebarFriendsProps) {
 					)}
 				</div>
 			</section>
-		</>
+		</Tooltip.Provider>
 	);
 }
 

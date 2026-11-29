@@ -295,6 +295,7 @@ export const createRuntimeServices = (store: RuntimeStore, pickDccFile?: PickDcc
       search: conversations.searchLogs,
     },
     friends: {
+      onlinePercentages: () => activity.onlinePercentages(),
       activity: (friendId) => activity.read(friendId),
       add: friends.upsertFriend,
       remove: friends.removeFriend,

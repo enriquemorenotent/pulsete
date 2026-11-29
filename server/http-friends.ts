@@ -14,6 +14,11 @@ export const handleFriendRoutes = async ({ req, res, pathname, context }: RouteA
     return true;
   }
 
+  if (pathname === '/api/friends/online-percentages' && req.method === 'GET') {
+    writeJson(res, 200, context.friends.onlinePercentages());
+    return true;
+  }
+
   const activityMatch = pathname.match(/^\/api\/friends\/([^/]+)\/activity$/);
   if (activityMatch && req.method === 'GET') {
     writeJson(res, 200, context.friends.activity(decodeRouteParam(activityMatch[1])));

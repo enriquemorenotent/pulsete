@@ -7,7 +7,7 @@ const connected = (status: PresenceStatus | null) => status === 'online' || stat
 
 // Merge observations before calculating durations: five accounts watching the
 // same nick still describe one person's timeline, not five times as much time.
-export const combineActivityTimeline = (activity: WatchlistActivity): ActivitySpan[] => {
+export const combineActivityTimeline = (activity: Pick<WatchlistActivity, 'since' | 'until' | 'intervals'>): ActivitySpan[] => {
   const boundaries: Boundary[] = [];
   for (const interval of activity.intervals) {
     const start = Math.max(interval.start, activity.since);
@@ -40,4 +40,16 @@ export const combineActivityTimeline = (activity: WatchlistActivity): ActivitySp
       arrival: hasArrival && !connected(before) && connected(after) });
   }
   return spans;
+};
+
+// Wait for a full day of observed time before showing a frequency estimate.
+export const observedOnlinePercent = (activity: Pick<WatchlistActivity, 'since' | 'until' | 'intervals'>) => {
+  let observed = 0;
+  let online = 0;
+  for (const span of combineActivityTimeline(activity)) {
+    const duration = span.end - span.start;
+    observed += duration;
+    if (span.status !== 'offline') online += duration;
+  }
+  return observed >= 24 * 60 * 60_000 ? Math.round(100 * online / observed) : null;
 };

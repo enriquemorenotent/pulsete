@@ -5,6 +5,7 @@ import { NicklistPanel } from '../../web/src/NicklistPanel.js';
 import { makeBuffer, makeNetwork } from '../../tests/chat-pane.test.fixtures.js';
 import { noopContactRuleHandlers } from '../../tests/chat-pane.test.renderers.js';
 import { AssistantIndexIndicator } from '../../web/src/AssistantIndexIndicator.js';
+import { ConnectionSidebarFriends } from '../../web/src/ConnectionSidebarFriends.js';
 import { ConnectionSidebarBufferRow } from '../../web/src/ConnectionSidebarBufferRow.js';
 import { DesktopShellLayout } from '../../web/src/DesktopShellLayout.js';
 import { ChatPaneHeaderActionMenu } from '../../web/src/ChatPaneHeaderActionMenu.js';
@@ -32,6 +33,11 @@ function Fixture() {
         onSelect={() => setAction(`open ${buffer.target}`)}
         onClose={() => setAction(`close ${buffer.target}`)}
       />)}</>,
+    } : {}),
+    ...(new URLSearchParams(location.search).has('watchlist') ? {
+      sidebar: <ConnectionSidebarFriends friends={['Mira', 'Alex', 'Jules', 'Ren'].map(nick => ({ id: nick, nick }))}
+        friendPresence={{ Mira: 'online', Jules: 'online' }} nickEmojis={[]} onRemoveFriend={async () => true}
+        onSelectFriend={async () => {}} onToggleHideOfflineFriends={() => {}} />,
     } : {}),
     chat: <div className="flex flex-col gap-6 p-8">
       <h1>Menu regression fixture</h1>

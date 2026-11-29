@@ -1,9 +1,11 @@
-import { ChartNoAxesColumnIncreasing, X } from 'lucide-react';
+import { Tooltip } from 'radix-ui';
+import { X } from 'lucide-react';
 import type { PresenceStatus } from '../../shared/protocol-chat.js';
 import { cn } from '@/lib/utils.js';
 import type { ConnectionSidebarProps } from './connection-sidebar-types.js';
 
 type FriendRowProps = {
+	percent?: number | null;
 	emoji: string | null;
 	friend: ConnectionSidebarProps['friends'][number];
 	presence: PresenceStatus;
@@ -13,6 +15,10 @@ type FriendRowProps = {
 };
 
 export function FriendRow(props: FriendRowProps) {
+	const percent = props.percent;
+	const bars = percent == null ? 0 : percent < 34 ? 1 : percent < 67 ? 2 : 3;
+	const description = percent === undefined ? 'Activity estimate unavailable' : percent === null
+		? 'Still learning · Needs 24 observed hours' : `Online ${percent}% of observed time`;
 	return (
 		<div className="group flex items-stretch rounded-sm transition-colors hover:bg-white/[0.025] focus-within:bg-white/[0.03]">
 			<button
@@ -53,11 +59,25 @@ export function FriendRow(props: FriendRowProps) {
 			>
 				<X className="size-3" />
 			</button>
-			{props.onActivity && <button type="button"
-				className="flex w-6 shrink-0 items-center justify-center rounded-sm text-muted-foreground/65 hover:bg-white/5 hover:text-emerald-300 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-primary/35"
-				aria-label={`Activity for ${props.friend.nick}`} title="Activity" onClick={props.onActivity}>
-				<ChartNoAxesColumnIncreasing className="size-3" />
-			</button>}
+			{props.onActivity && <Tooltip.Root>
+				<Tooltip.Trigger asChild>
+					<button type="button" className="flex w-6 shrink-0 items-center justify-center rounded-sm hover:bg-white/5 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-primary/35"
+						aria-label={`Activity for ${props.friend.nick}`} onClick={props.onActivity}>
+						<svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16">
+							{[5, 9, 13].map((height, index) => <rect key={height} x={1 + index * 5} y={15 - height}
+								width="3" height={height} rx="1" stroke="currentColor" fill={index < bars ? 'currentColor' : 'none'}
+								className={index < bars ? 'text-emerald-300' : 'text-muted-foreground/65'} />)}
+						</svg>
+					</button>
+				</Tooltip.Trigger>
+				<Tooltip.Portal>
+					<Tooltip.Content side="right" sideOffset={6} collisionPadding={8}
+						className="z-50 rounded-md border border-border bg-popover px-3 py-2 text-xs text-popover-foreground shadow-md">
+						<div>{description}</div>
+						<div className="text-muted-foreground">Past 30 days · Click to view activity</div>
+					</Tooltip.Content>
+				</Tooltip.Portal>
+			</Tooltip.Root>}
 		</div>
 	);
 }

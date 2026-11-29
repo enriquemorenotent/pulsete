@@ -1,3 +1,4 @@
+import { observedOnlinePercent } from '../shared/watchlist-activity-timeline.js';
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { buildActivityStatistics } from '../shared/watchlist-activity-statistics.js';
@@ -133,4 +134,14 @@ test('a reconnect baseline is not an arrival even when another account observed 
   ]), 'UTC');
   assert.equal(result.arrivals, 0);
   assert.equal(result.connectedMs, hour);
+});
+
+test('watchlist estimate needs 24 observed hours and excludes gaps and duplicate observations', () => {
+  assert.equal(observedOnlinePercent(data([interval(start, 23 * hour, 'online')])), null);
+  const intervals = [
+    interval(start - hour, 7 * hour, 'online'), interval(start, 6 * hour, 'online'),
+    interval(start + 6 * hour, 6 * hour, 'away'), interval(start + 2 * 24 * hour, 12 * hour, 'offline'),
+  ];
+  assert.equal(observedOnlinePercent(data(intervals)), 50);
+  assert.equal(observedOnlinePercent(data([interval(start, 24 * hour, 'offline')])), 0);
 });
