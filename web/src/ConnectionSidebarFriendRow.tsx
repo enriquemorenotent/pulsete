@@ -16,7 +16,7 @@ type FriendRowProps = {
 
 export function FriendRow(props: FriendRowProps) {
 	const percent = props.percent;
-	const bars = percent == null ? 0 : percent < 34 ? 1 : percent < 67 ? 2 : 3;
+	const bars = percent == null ? 0 : percent < 10 ? 1 : percent < 25 ? 2 : 3;
 	const description = percent === undefined ? 'Activity estimate unavailable' : percent === null
 		? 'Still learning · Needs 24 observed hours' : `Online ${percent}% of observed time`;
 	return (

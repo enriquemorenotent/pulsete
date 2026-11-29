@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test';
 
 test('watchlist bars show observed frequency and open the selected activity view', async ({ page }) => {
   await page.route('**/api/friends/online-percentages', route => route.fulfill({
-    json: { Mira: 90, Alex: 52, Jules: 10, Ren: null },
+    json: { Mira: 25, Alex: 10, Jules: 9, Ren: null },
   }));
   await page.route('**/api/friends/Alex/activity', route => route.fulfill({
     json: { since: 0, until: 1, intervals: [], networks: [] },
@@ -15,7 +15,7 @@ test('watchlist bars show observed frequency and open the selected activity view
   }
   const alex = page.getByRole('button', { name: 'Activity for Alex' });
   await alex.hover();
-  await expect(page.getByRole('tooltip')).toContainText('Online 52% of observed time');
+  await expect(page.getByRole('tooltip')).toContainText('Online 10% of observed time');
   await alex.click();
   await expect(page.getByRole('dialog', { name: 'Alex' })).toBeVisible();
   await page.getByRole('button', { name: 'Close activity' }).click();
