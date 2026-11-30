@@ -4,9 +4,13 @@
 
   > .conversation-notes {
     display: flex;
-    flex: 0 0 auto;
+    flex: none;
     flex-direction: column;
-    min-height: 0;
+  }
+
+  > .conversation-notes[open] {
+    flex: 1;
+    min-height: 4rem;
   }
 
   > .conversation-notes::details-content {
@@ -16,20 +20,12 @@
     overflow-y: auto;
   }
 
-  &:has(> .conversation-pins:not([open])) > .conversation-notes[open] {
-    flex: 1 1 auto;
-  }
-
   > .conversation-pins {
     flex: none;
   }
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  .conversation-notes {
-    transition: flex-grow 200ms ease, flex-shrink 200ms ease;
-  }
-
   .conversation-pins::details-content {
     interpolate-size: allow-keywords;
     block-size: 0;

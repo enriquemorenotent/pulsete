@@ -118,36 +118,52 @@ test('DM notes render Markdown while typing and autosave the formatted document'
   await expect(requests(page)).toContainText('buffer:a: ""');
 });
 
-test('DM notes fill the space when pins collapse and return to their content height when pins reopen', async ({ page }) => {
+test('DM notes fill the remaining sidebar height with pins open or closed', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.goto('/e2e/autosave/index.html?markdown&empty');
   const editor = notes(page);
   await expect(editor).toBeVisible();
   const notesSection = page.locator('details').filter({ has: editor });
-  const emptyHeight = (await notesSection.boundingBox())!.height;
-  expect(emptyHeight).toBeLessThan(72);
+  const sidebar = page.getByRole('complementary', { name: 'Conversation context' });
+  const summary = page.locator('summary').filter({ hasText: 'Pinned messages' });
+  const pinsSection = page.locator('details').filter({ has: summary });
+  const expectSidebarFilled = async () => {
+    const bottomPadding = await sidebar.evaluate(element => parseFloat(getComputedStyle(element).paddingBottom));
+    const sidebarBounds = (await sidebar.boundingBox())!;
+    await expect.poll(async () => {
+      const pins = (await pinsSection.boundingBox())!;
+      return pins.y + pins.height;
+    }).toBeCloseTo(sidebarBounds.y + sidebarBounds.height - bottomPadding);
+  };
+
+  await expect(page.getByText('A saved message')).toBeVisible();
+  await expectSidebarFilled();
+  const notesHeightWithPin = (await notesSection.boundingBox())!.height;
   await editor.fill('A short note');
   await page.clock.fastForward(650);
   await page.getByRole('button', { name: 'Complete', exact: true }).click();
   await page.clock.fastForward(2100);
-  expect((await notesSection.boundingBox())!.height).toBe(emptyHeight);
+  expect((await notesSection.boundingBox())!.height).toBe(notesHeightWithPin);
 
-  await expect(page.getByText('A saved message')).toBeVisible();
   await page.getByRole('button', { name: 'Unpin message' }).click();
-  const summary = page.locator('summary').filter({ hasText: 'Pinned messages' });
   await expect(summary).toContainText('0');
   const emptyHint = page.getByText('Keep useful messages here.', { exact: false });
   await expect(emptyHint).toBeHidden();
-  const sidebar = page.getByRole('complementary', { name: 'Conversation context' });
-  expect((await editor.boundingBox())!.height).toBeGreaterThan((await sidebar.boundingBox())!.height - 85);
+  await expectSidebarFilled();
+  const notesHeightWithoutPins = (await notesSection.boundingBox())!.height;
+  expect(notesHeightWithoutPins).toBeGreaterThan(notesHeightWithPin);
   await summary.click();
   await expect(emptyHint).toBeVisible();
-  await expect.poll(async () => (await notesSection.boundingBox())!.height).toBe(emptyHeight);
-  await summary.click();
-  await expect.poll(async () => (await editor.boundingBox())!.height).toBeGreaterThan((await sidebar.boundingBox())!.height - 85);
-  await expect(emptyHint).toBeHidden();
+  await expectSidebarFilled();
+  expect((await notesSection.boundingBox())!.height).toBeLessThan(notesHeightWithoutPins);
   const pinsTop = (await summary.boundingBox())!.y;
   await editor.fill('Line of notes\n'.repeat(100));
   await editor.press('Control+End');
   expect((await summary.boundingBox())!.y).toBe(pinsTop);
+  await expect(emptyHint).toBeInViewport();
+  await summary.click();
+  await expect(emptyHint).toBeHidden();
+  await expectSidebarFilled();
+  expect((await notesSection.boundingBox())!.height).toBe(notesHeightWithoutPins);
   await expect(summary).toBeInViewport();
 });
