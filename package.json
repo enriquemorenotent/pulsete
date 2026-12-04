@@ -83,7 +83,7 @@
     "better-sqlite3": "12.11.1",
     "onnxruntime-node": "1.30.0",
     "socks": "2.8.10",
-    "ws": "8.21.3"
+    "ws": "8.23.1"
   },
   "devDependencies": {
     "@fontsource/ibm-plex-mono": "^5.2.7",
