@@ -67,13 +67,13 @@ export function AiAssistantPanel(props: AiAssistantPanelProps) {
     prompt: string,
     label = prompt,
     nextPendingLabel = 'Thinking',
-    scope?: 'auto' | 'none',
+    scope?: 'auto',
   ) => {
     if (!bufferId || (mode === 'answer' && !prompt.trim())) {
       return;
     }
     const currentThread = store.getThread(bufferId);
-    const assistantTurns = scope === 'none' ? [] : buildAssistantTurns(currentThread.entries);
+    const assistantTurns = buildAssistantTurns(currentThread.entries);
     const controller = new AbortController();
     const currentRequestId = store.startRequest(bufferId, {
       controller,
@@ -96,11 +96,6 @@ export function AiAssistantPanel(props: AiAssistantPanelProps) {
       controller.signal.throwIfAborted();
       if (store.getThread(bufferId).activeRequestId !== currentRequestId) return;
       setStatus(response.status);
-      if (response.needsChatConfirmation) {
-        store.requestChatConfirmation(bufferId, currentRequestId, { prompt, message: response.answer,
-          generalContextExpired: response.generalContextExpired });
-        return;
-      }
       store.resolveRequest(bufferId, currentRequestId, {
         mode: response.mode,
         text: response.answer,
@@ -180,7 +175,6 @@ export function AiAssistantPanel(props: AiAssistantPanelProps) {
             pending={thread.pending}
             pendingLabel={thread.pendingLabel}
             usingChat={thread.usingChat}
-            confirmation={thread.confirmation}
             onAsk={ask}
             onCancel={cancel}
             onChange={value => { if (bufferId) store.setInput(bufferId, value); }}

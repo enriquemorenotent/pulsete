@@ -2,8 +2,6 @@ import type { AiAssistantContext, AiAssistantMode } from '../../shared/protocol-
 
 export const generalContextExpiredMessage = 'The earlier Assistant context expired. Restate any details this question depends on.';
 
-export type AssistantChatConfirmation = { prompt: string; message: string; generalContextExpired?: boolean };
-
 export type AssistantEntry = {
   id: number;
   context?: AiAssistantContext;
@@ -18,5 +16,5 @@ export type AssistantAskHandler = (
   prompt: string,
   label?: string,
   pendingLabel?: string,
-  scope?: 'auto' | 'none',
+  scope?: 'auto',
 ) => void;

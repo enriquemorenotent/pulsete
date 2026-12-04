@@ -76,30 +76,39 @@ test('general requests use only server-owned general turns, including after a ch
   }
 });
 
-test('ambiguous or invalid routing cannot authorize chat access', async (t) => {
-  const f = fixture(t, question => question === 'What did she say?' ? '{"intent":"chat"}' : 'invalid output');
-  for (const prompt of ['What did she say?', 'Anything else?']) {
-    const result = await f.service.ask(f.dm.id, { ...request, prompt });
-    assert.equal(result.needsChatConfirmation, true);
-    assert.deepEqual(result.context.messages, []);
+test('implicit chat questions use the current conversation automatically', async (t) => {
+  const f = fixture(t, () => '{"intent":"chat"}');
+  for (const prompt of ['How long have I known CaptainK?', 'What did she say?', 'Was hat sie gesagt?']) {
+    const stages: string[] = [];
+    const result = await f.service.ask(f.dm.id, { ...request, prompt }, undefined, { onProgress: stage => stages.push(stage) });
+    assert.equal(result.usedChat, true);
+    assert.match(result.answer, new RegExp(privateAnswer));
+    assert.ok(stages.includes('using-chat'));
   }
-  assert.equal(f.calls.length, 2);
-  assert.ok(f.calls.every(({ prompt }) => !prompt.includes(privateText)));
-  const denied = await f.service.ask(f.dm.id, { ...request, scope: 'none', prompt: 'What did she say?' });
-  assert.equal(denied.usedChat, false);
-  const approved = await f.service.ask(f.dm.id, { ...request, scope: 'auto', prompt: 'What did she say?' });
-  assert.equal(approved.usedChat, true);
-  assert.match(approved.answer, new RegExp(privateAnswer));
+  assert.ok(f.calls.every(({ prompt }) => !prompt.includes(otherText)));
 });
 
-test('a routing timeout keeps chat access off and asks for confirmation', async (t) => {
+test('an explicit no-chat scope overrides a chat route', async (t) => {
+  const f = fixture(t, () => '{"intent":"chat"}');
+  f.storage.conversations.listRecentMessagesForBuffer = () => assert.fail('No-chat requests must not read messages');
+  const result = await f.service.ask(f.dm.id, { ...request, scope: 'none', prompt: 'What did she say?' });
+  assert.equal(result.usedChat, false);
+  assert.deepEqual(result.context.messages, []);
+});
+
+test('invalid or timed-out routing answers without reading chat', async (t) => {
+  const f = fixture(t, () => 'invalid output');
+  f.storage.conversations.listRecentMessagesForBuffer = () => assert.fail('Failed routing must not read messages');
+  const prompt = 'What did we agree on?';
+  const invalid = await f.service.ask(f.dm.id, { ...request, prompt });
   const timeout = AbortSignal.timeout.bind(AbortSignal);
   t.mock.method(AbortSignal, 'timeout', (delay: number) => delay === 10_000 ? AbortSignal.abort() : timeout(delay));
-  const f = fixture(t, () => '{"intent":"chat"}');
-  f.storage.conversations.listRecentMessagesForBuffer = () => assert.fail('A routing timeout must not read messages');
-  const result = await f.service.ask(f.dm.id, { ...request, prompt: 'What did we agree on?' });
-  assert.equal(result.needsChatConfirmation, true);
-  assert.deepEqual(result.context.messages, []);
+  const timedOut = await f.service.ask(f.dm.id, { ...request, prompt });
+  for (const result of [invalid, timedOut]) {
+    assert.equal(result.usedChat, false);
+    assert.deepEqual(result.context.messages, []);
+    assert.equal(result.answer, 'Ottawa.');
+  }
 });
 
 test('web lookup rejects model-generated terms and handles missing from the typed question', async (t) => {
@@ -116,10 +125,9 @@ test('web lookup rejects model-generated terms and handles missing from the type
 });
 
 test('a missing public subject asks for its name without asking to use IRC', async (t) => {
-  const f = fixture(t, () => '{"intent":"ambiguous","publicSubjectNeeded":true}');
+  const f = fixture(t, () => '{"intent":"general","publicSubjectNeeded":true}');
   f.storage.conversations.listRecentMessagesForBuffer = () => assert.fail('Public clarification must not read chat');
   const result = await f.service.ask(f.dm.id, { ...request, prompt: 'When was she born?' });
-  assert.equal(result.needsChatConfirmation, undefined);
   assert.equal(result.usedChat, false);
   assert.ok(result.continuationToken);
   assert.match(result.answer, /Who or what should I look up\?/);
@@ -130,7 +138,7 @@ test('a missing public subject asks for its name without asking to use IRC', asy
 test('a named reply completes the pending public lookup without opening IRC', async (t) => {
   const question = 'When was she born?';
   const f = fixture(t, (reply, pending) => {
-    if (!pending) return '{"intent":"ambiguous","publicSubjectNeeded":true}';
+    if (!pending) return '{"intent":"general","publicSubjectNeeded":true}';
     return JSON.stringify({ intent: 'general', continuesPublicLookup: true, publicLookup: {
       subject: reply.replace('@', ''), fact: reply === 'Curie' ? 'born in Paris' : 'born',
     } });
@@ -144,7 +152,6 @@ test('a named reply completes the pending public lookup without opening IRC', as
   for (const prompt of ['@SyntheticPrivateNick', 'Curie']) {
     result = await f.service.ask(f.dm.id, { ...request, prompt, generalContinuationToken: result.continuationToken });
     assert.match(result.answer, /Who or what should I look up/);
-    assert.equal(result.needsChatConfirmation, undefined);
   }
   assert.notEqual(result.continuationToken, firstToken);
   assert.deepEqual(f.lookups, []);
@@ -163,7 +170,7 @@ test('a named reply completes the pending public lookup without opening IRC', as
 
 test('a new general topic or expiry ends a pending public lookup', async (t) => {
   t.mock.timers.enable({ apis: ['Date'], now: Date.now() });
-  const f = fixture(t, question => question === 'When was she born?' ? '{"intent":"ambiguous","publicSubjectNeeded":true}'
+  const f = fixture(t, question => question === 'When was she born?' ? '{"intent":"general","publicSubjectNeeded":true}'
     : question === 'Marie Curie' ? '{"intent":"general","continuesPublicLookup":true,"publicLookup":{"subject":"Marie Curie","fact":"born"}}'
       : '{"intent":"general","continuesPublicLookup":false}');
   const ask = (prompt: string, generalContinuationToken?: string) => f.service.ask(f.dm.id, { ...request, prompt, generalContinuationToken });
@@ -205,26 +212,10 @@ test('general follow-ups get prior prose without its turn-local citation labels'
   }
 });
 
-test('explicit German chat requests use the current IRC chat, while ambiguous and negated requests ask', async (t) => {
-  const f = fixture(t, () => '{"intent":"chat"}');
-  for (const prompt of ['Fasse diesen Chat zusammen', 'Was haben wir in diesem IRC-Chat vereinbart?']) {
-    const result = await f.service.ask(f.dm.id, { ...request, prompt });
-    assert.equal(result.usedChat, true);
-    assert.match(result.answer, new RegExp(privateAnswer));
-  }
-  f.storage.conversations.listRecentMessagesForBuffer = () => assert.fail('An unapproved request must not read chat');
-  for (const prompt of ['Was hat sie gesagt?', 'Fasse diesen Chat ohne Chatverlauf zusammen', 'Was bedeutet „in diesem Chat“?']) {
-    const result = await f.service.ask(f.dm.id, { ...request, prompt });
-    assert.equal(result.needsChatConfirmation, true);
-    assert.deepEqual(result.context.messages, []);
-  }
-});
-
 test('fenced JSON and separately typed subject and fact produce the complete public query', async (t) => {
   const f = fixture(t, () => '```json\n{"intent":"general","publicLookup":{"subject":"The Wizard of Oz","fact":"first shown in France"}}\n```');
   const result = await f.service.ask(f.dm.id, { ...request, prompt: 'When was "The Wizard of Oz" first shown in France?' });
   assert.equal(result.usedChat, false);
-  assert.equal(result.needsChatConfirmation, undefined);
   assert.deepEqual(f.lookups, ['The Wizard of Oz first shown in France']);
   await f.service.ask(f.dm.id, { ...request, prompt: 'When was "The Wizard of Oz" first shown in Italy?' });
   assert.deepEqual(f.lookups, ['The Wizard of Oz first shown in France']);

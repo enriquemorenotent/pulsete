@@ -5,7 +5,7 @@ const status: AiAssistantProviderStatus = { connected: true, detail: 'Connected'
   availableModels: [{ id: 'test', label: 'Test model', defaultReasoningEffort: 'low', reasoningEfforts: ['low'] }],
   modelsError: null, reasoningEffort: 'low', selectionNotice: null };
 
-test('chat consent stays with the question and conversation, and follow-ups keep separate tokens', async ({ page }, testInfo) => {
+test('chat questions are answered on the first request and follow-ups keep separate tokens', async ({ page }, testInfo) => {
   const generalToken = '419964d7-9b5b-455c-9828-c82346147366';
   const chatToken = '4f0f04c8-b31c-4581-ac55-91d6058ae123';
   const requests: AiAssistantRequest[] = [];
@@ -35,15 +35,14 @@ test('chat consent stays with the question and conversation, and follow-ups keep
     requests.push(request);
     const context = { buffer: { id: 'buffer-1', networkId: 'network', kind: 'query', target: 'Reading group' }, messages: [] };
     const response = { status, mode: request.mode, context };
-    if (!request.scope && request.prompt.startsWith('What did she')) {
-      return route.fulfill({ json: { ...response, needsChatConfirmation: true, answer: 'Should I use the current IRC chat for this question?' } });
+    if (request.scope === 'auto' || request.prompt === 'How long have I known CaptainK?') {
+      return route.fulfill({ headers: { 'test-chat-progress': '1' }, json: {
+        ...response, usedChat: true, continuationToken: chatToken, answer: 'The chat-backed answer.',
+      } });
     }
-    if (request.scope === 'auto') return route.fulfill({ headers: { 'test-chat-progress': '1' }, json: {
-      ...response, usedChat: true, continuationToken: chatToken, answer: 'The chat-backed answer.',
-    } });
     return route.fulfill({ json: { ...response, usedChat: false, continuationToken: generalToken,
-      generalContextExpired: request.scope === 'none' ? true : undefined,
-      answer: request.prompt.startsWith('What did she') ? 'I need more detail.' : 'A general answer.' } });
+      generalContextExpired: request.prompt === 'Which province is it in?' ? true : undefined,
+      answer: request.prompt === 'Which province is it in?' ? 'I need more detail.' : 'A general answer.' } });
   });
 
   await page.goto('/e2e/assistant-sources/index.html?lookup&privacy');
@@ -54,36 +53,24 @@ test('chat consent stays with the question and conversation, and follow-ups keep
   async function submit(question: string) { await input.fill(question); await input.press('Enter'); }
   await submit('What is the capital of Canada?');
   await expect(page.getByText('A general answer.', { exact: true })).toBeVisible();
-  const longQuestion = `What did she say? ${'This is a long clarification. '.repeat(105).trim()}`;
-  await submit(longQuestion);
-  const approve = page.getByRole('button', { name: 'Use this chat' });
-  const decline = page.getByRole('button', { name: 'Answer without chat' });
-  const preview = page.getByRole('region', { name: 'Question awaiting chat access' });
-  await expect(approve).toBeInViewport({ ratio: 1 });
-  await expect(decline).toBeInViewport({ ratio: 1 });
-  await expect(input).toBeInViewport({ ratio: 1 });
-  await preview.hover();
-  await page.mouse.wheel(0, 1000);
-  await expect.poll(() => preview.evaluate(element => element.scrollTop)).toBeGreaterThan(0);
-  await page.locator('main').screenshot({ path: testInfo.outputPath('chat-access-confirmation.png') });
-  await page.getByRole('button', { name: 'Switch conversation' }).click();
-  await assistantTab.click();
-  await expect(page.getByRole('heading', { name: 'Other chat' })).toBeVisible();
-  await expect(approve).toHaveCount(0);
-  await page.getByRole('button', { name: 'Switch conversation' }).click();
-  await assistantTab.click();
-  await approve.click();
+  const chatQuestion = 'How long have I known CaptainK?';
+  await submit(chatQuestion);
   await expect(page.getByText('Using this chat', { exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Use this chat', exact: true })).toHaveCount(0);
+  await expect(input).toBeInViewport({ ratio: 1 });
   await page.evaluate(() => window.dispatchEvent(new Event('finish-chat-response')));
   await expect(page.getByText('The chat-backed answer.', { exact: true })).toBeVisible();
-  expect(requests[2]).toMatchObject({ prompt: longQuestion, scope: 'auto', generalContinuationToken: generalToken });
+  expect(requests).toHaveLength(2);
+  expect(requests[1]).toMatchObject({ prompt: chatQuestion, generalContinuationToken: generalToken });
+  expect(requests[1]?.scope).toBeUndefined();
+  await page.locator('main').screenshot({ path: testInfo.outputPath('automatic-chat-answer.png') });
 
-  await submit('What did she say afterward?');
-  await decline.click();
+  await submit('Which province is it in?');
   await expect(page.getByText('I need more detail.', { exact: true })).toBeVisible();
   await expect(page.getByRole('status').filter({ hasText: 'The earlier Assistant context expired.' })).toBeVisible();
-  expect(requests[4]).toMatchObject({ prompt: 'What did she say afterward?', scope: 'none', assistantTurns: [],
+  expect(requests[2]).toMatchObject({ prompt: 'Which province is it in?',
     continuationToken: chatToken, generalContinuationToken: generalToken });
+  expect(requests[2]?.scope).toBeUndefined();
 
   const newChat = page.getByRole('button', { name: 'New assistant chat' });
   for (const shortcut of ['Catch me up', 'Help me reply']) {

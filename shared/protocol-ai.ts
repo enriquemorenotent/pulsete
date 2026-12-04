@@ -99,7 +99,6 @@ export type AiAssistantStreamEvent =
   | { type: 'error'; message: string };
 
 export type AiAssistantResponse = {
-  needsChatConfirmation?: true;
   generalContextExpired?: true;
   usedChat?: boolean;
   continuationToken?: string;

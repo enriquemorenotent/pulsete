@@ -82,7 +82,7 @@ test('a public follow-up needs a named subject and can cite both kinds of eviden
   const f = fixture(async ({ instructions, prompt }) => {
     if (instructions.startsWith('Route a Pulsete')) {
       const { question } = JSON.parse(prompt);
-      if (question === 'Who was she?') return '{"intent":"ambiguous","publicSubjectNeeded":true}';
+      if (question === 'Who was she?') return '{"intent":"general","publicSubjectNeeded":true}';
       if (question.includes('Marie Curie')) return '{"intent":"general","publicLookup":{"subject":"Marie Curie"}}';
       return '{"intent":"chat"}';
     }

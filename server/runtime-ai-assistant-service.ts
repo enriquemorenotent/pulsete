@@ -110,21 +110,18 @@ export class RuntimeAiAssistantService {
       : null;
     const clarifyPublicSubject = routing && canUseGeneral && (routing.retryPublicClarification
       || (routing.publicSubjectNeeded && (routing.intent !== 'chat' || request.scope === 'none')));
-    if (routing && (clarifyPublicSubject || (!request.scope && routing.intent === 'ambiguous'))) {
+    if (clarifyPublicSubject) {
       const status = routing.status ?? await this.provider.status();
       signal.throwIfAborted();
       if (!status.connected) throw serviceUnavailable(status.detail);
-      const response = { context: toPublicAiAssistantContext(emptyContext), mode: request.mode, status, generalContextExpired };
-      if (clarifyPublicSubject) {
-        const answer = 'Who or what should I look up? Name the public person or topic in your question.';
-        const question = routing.retryPublicClarification ? pendingPublicQuestion ?? originalPrompt : originalPrompt;
-        if (generalToken && generalPrevious?.scope === 'none') this.continuations.clear(bufferId, generalToken, sessionId);
-        const continuationToken = this.continuations.put({ bufferId, sessionId, scope: 'none', question, range: null, messageIds: [],
-          generalTurns: appendGeneralExchange(generalTurns, originalPrompt, answer), awaitingPublicSubject: true,
-        });
-        return { ...response, usedChat: false, answer, continuationToken };
-      }
-      return { ...response, needsChatConfirmation: true, answer: 'Should I use the current IRC chat for this question?' };
+      const answer = 'Who or what should I look up? Name the public person or topic in your question.';
+      const question = routing.retryPublicClarification ? pendingPublicQuestion ?? originalPrompt : originalPrompt;
+      if (generalToken && generalPrevious?.scope === 'none') this.continuations.clear(bufferId, generalToken, sessionId);
+      const continuationToken = this.continuations.put({ bufferId, sessionId, scope: 'none', question, range: null, messageIds: [],
+        generalTurns: appendGeneralExchange(generalTurns, originalPrompt, answer), awaitingPublicSubject: true,
+      });
+      return { context: toPublicAiAssistantContext(emptyContext), mode: request.mode, status, generalContextExpired,
+        usedChat: false, answer, continuationToken };
     }
     const scope = request.scope ?? (routing?.intent === 'general' ? 'none' : 'auto');
     const usingChat = scope !== 'none';

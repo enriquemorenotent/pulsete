@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from 'react';
 import type { AiAssistantContext, AiAssistantMode } from '../../shared/protocol-ai.js';
-import type { AssistantChatConfirmation, AssistantEntry } from './AiAssistantChatTypes.js';
+import type { AssistantEntry } from './AiAssistantChatTypes.js';
 
 type Listener = () => void;
 
@@ -14,7 +14,6 @@ export type AiAssistantThreadState = {
   pending: boolean;
   pendingLabel: string;
   usingChat: boolean;
-  confirmation?: AssistantChatConfirmation;
 };
 
 type StartRequestInput = {
@@ -36,7 +35,6 @@ export type AiAssistantStoreApi = {
   cancelRequest: (bufferId: string) => void;
   cancelAll: () => void;
   updateProgress: (bufferId: string, requestId: number, label: string, usingChat?: boolean) => void;
-  requestChatConfirmation: (bufferId: string, requestId: number, confirmation: AssistantChatConfirmation) => void;
   clearThread: (bufferId: string) => void;
   failRequest: (bufferId: string, requestId: number, error: string, restoreInput?: string) => void;
   getThread: (bufferId: string | null) => AiAssistantThreadState;
@@ -107,12 +105,6 @@ export const createAiAssistantStore = (): AiAssistantStoreApi => {
     cancelAll() { for (const controller of controllers.values()) controller.abort(); },
     updateProgress(bufferId, requestId, pendingLabel, usingChat = false) {
       finishRequest(bufferId, requestId, (current) => ({ ...current, pendingLabel, usingChat: current.usingChat || usingChat }));
-    },
-    requestChatConfirmation(bufferId, requestId, confirmation) {
-      finishRequest(bufferId, requestId, (current) => ({
-        ...current, activeRequestId: null, entries: current.entries.slice(0, -1), confirmation,
-        pending: false, pendingLabel: 'Thinking', usingChat: false,
-      }));
     },
     clearThread(bufferId) {
       if (!(bufferId in threads)) {
@@ -201,7 +193,6 @@ export const createAiAssistantStore = (): AiAssistantStoreApi => {
         error: '',
         pending: true,
         pendingLabel: input.pendingLabel,
-        confirmation: undefined,
         usingChat: false,
       }));
       return requestId;
@@ -228,5 +219,4 @@ export const hasAiAssistantThreadContent = (thread: AiAssistantThreadState) =>
   thread.entries.length > 0
   || Boolean(thread.error)
   || Boolean(thread.input)
-  || Boolean(thread.confirmation)
   || thread.pending;
