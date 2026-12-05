@@ -77,6 +77,7 @@ export const handleFriendPresenceIsonReply = (
 			...presence.resolvedNicks,
 			...pendingSnapshot.requestedNickKeys,
 		]),
+		connection.lifecycle.serverSupport.rules.caseMapping,
 	);
 	const nextPresenceByKey = new Map<string, PresenceStatus>();
 	for (const normalizedNick of pendingSnapshot.onlineNickKeys) {

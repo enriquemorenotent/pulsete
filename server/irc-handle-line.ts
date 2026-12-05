@@ -1,6 +1,7 @@
 import { createChannelReplyContext, createWhoReplyContext } from './irc-reply-context-create.js';
-import { emitSendFailure, emitState, emitStatus } from './irc-emit.js';
+import { emitEvent, emitSendFailure, emitState, emitStatus } from './irc-emit.js';
 import { formatPingReply, isSelfNick } from './irc-handle-line-helpers.js';
+import { markTrackedNickOffline } from './irc-friend-presence-snapshots.js';
 import {
   handleAccount,
   handleAway,
@@ -20,7 +21,7 @@ import { handleMode } from './irc-handle-line-mode.js';
 import { handleTextMessage } from './irc-handle-line-messages.js';
 import { handleRegistrationLine } from './irc-handle-line-registration.js';
 import { hasNegotiatedCapability } from './irc-capabilities.js';
-import { recordChatHistoryBatchEnd, recordChatHistoryBatchStart } from './irc-history.js';
+import { isChatHistoryBatchMessage, recordChatHistoryBatchEnd, recordChatHistoryBatchStart } from './irc-history.js';
 import { formatServerNumeric, getServerNumericStatusKind } from './irc-server-log.js';
 import { formatStandardReply, getStandardReplyStatusKind, isStandardReplyCommand } from './irc-standard-replies.js';
 import { nickFromPrefix, parseLine } from './irc-parser.js';
@@ -86,7 +87,7 @@ export const handleIrcLine = (connection: IrcConnectionState, line: string) => {
     handlePart(connection, params, nick);
   } else if (command === 'KICK') {
     handleKick(connection, params, nick);
-  } else if (command === 'QUIT') {
+  } else if (command === 'QUIT' && !isChatHistoryBatchMessage(connection, tags.batch)) {
     handleQuit(connection, params, nick);
   } else if (command === 'NICK') {
     handleNick(connection, params, nick);
@@ -154,6 +155,9 @@ const handleNumericReply = (
   const replyContext = isonReplyContext && 'sourceTarget' in isonReplyContext
     ? isonReplyContext
     : connection.consumeReplyContext(command, params, nick, undefined, replyLabel);
+  if (command === '401' && params[1] && markTrackedNickOffline(connection, params[1])) {
+    emitEvent(connection, { type: 'friend-nick-offline', networkId: connection.profile.id, nick: params[1] });
+  }
   let replyTarget = replyContext && 'sourceTarget' in replyContext ? replyContext.sourceTarget : null;
   const joinFailureChannel = channelJoinFailureCommands.has(command) ? params[1] ?? '' : '';
   if (joinFailureChannel) {

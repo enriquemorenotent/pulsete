@@ -22,6 +22,7 @@ import type { NetworkUserIdentity } from '../shared/user-identity.js';
 export type RuntimeEvent =
   | { type: 'dcc-offer'; networkId: string; nick: string; identity: NetworkUserIdentity | null; offer: DccOffer }
   | { type: 'friend-observation'; networkId: string; presences: Record<string, PresenceStatus>; transport: 'monitor' | 'ison' | null }
+  | { type: 'friend-nick-offline'; networkId: string; nick: string }
   | {
       type: 'state';
       networkId: string;

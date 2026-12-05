@@ -22,7 +22,7 @@ export type IrcChannelStateContext = IrcEventContext & IrcConnectionPick<
 >;
 
 export type IrcChannelEventContext = IrcEventContext & IrcConnectionPick<
-  'history' | 'lifecycle' | 'replyTracker',
+  'friendPresence' | 'history' | 'lifecycle' | 'replyTracker',
   | 'confirmNick'
   | 'discardPendingChannelReplyContexts'
   | 'forgetReconnectChannel'

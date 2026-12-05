@@ -114,7 +114,7 @@ export class RuntimeEventRouter {
       );
     }
 
-    if (event.type === 'peer-quit' && !event.self) {
+    if (event.type === 'friend-nick-offline' || (event.type === 'peer-quit' && !event.self)) {
       this.publishAndCollect(
         routedMessages,
         this.friendPresence.markNickOffline(

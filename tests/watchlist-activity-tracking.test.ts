@@ -71,6 +71,29 @@ test('identical nicks on separate networks retain separate histories', () => {
   } finally { c.tracker.close(); c.storage.close(); }
 });
 
+test('a missing nick corrects only its current observation on the reporting network', () => {
+  const c = setup();
+  try {
+    const other = c.storage.networks.upsert(createNetworkInput({ name: 'Other', host: 'other.test' }));
+    const bob = c.storage.friends.upsert({ nick: 'Bob' });
+    c.observe('online', 'ison');
+    c.observe('online', 'monitor', other.id);
+    c.advance(minute);
+    for (const nick of ['ALICE', 'Bob']) {
+      c.tracker.route({ type: 'friend-nick-offline', networkId: c.network.id, nick });
+    }
+    c.tracker.route({ type: 'peer-quit', networkId: c.network.id, nick: 'Alice', self: false, reason: 'bye' });
+    c.advance(minute);
+    const intervals = c.tracker.read(c.friend.id).intervals;
+    assert.deepEqual(intervals.map(row => [row.networkId, row.transport, row.status, row.end - row.start]), [
+      [c.network.id, 'ison', 'online', minute],
+      [other.id, 'monitor', 'online', 2 * minute],
+      [c.network.id, 'ison', 'offline', minute],
+    ]);
+    assert.deepEqual(c.tracker.read(bob.id).intervals, []);
+  } finally { c.tracker.close(); c.storage.close(); }
+});
+
 test('restart preserves history without bridging downtime or counting a new arrival', () => {
   const c = setup();
   c.observe('online'); c.advance(minute); c.tracker.close(); c.storage.close();

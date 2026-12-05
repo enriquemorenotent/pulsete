@@ -1,5 +1,6 @@
 import { createChannelReplyContext } from './irc-reply-context-create.js';
-import { emitChannel, emitMessage, emitPeerNick, emitPeerQuit, emitStatus } from './irc-emit.js';
+import { emitChannel, emitEvent, emitMessage, emitPeerNick, emitPeerQuit, emitStatus } from './irc-emit.js';
+import { markTrackedNickOffline } from './irc-friend-presence-snapshots.js';
 import {
   renameChannelUser,
   updateChannelUserDetails,
@@ -132,6 +133,8 @@ export const handleQuit = (connection: IrcChannelEventContext, params: string[],
   if (!nick) {
     return;
   }
+  const self = isSelfNick(connection, nick);
+  const trackedNick = !self && markTrackedNickOffline(connection, nick);
   let sharedTrackedChannel = false;
   for (const [channel, users] of connection.getTrackedChannelUserEntries()) {
     const nextUsers = connection.updateChannelUsers(channel, nick, false);
@@ -142,17 +145,15 @@ export const handleQuit = (connection: IrcChannelEventContext, params: string[],
         nick,
         body: `${nick} quit (${reason})`,
         kind: 'quit',
-        self: isSelfNick(connection, nick),
+        self,
       }));
       emitChannel(connection, channel, { users: nextUsers });
     }
   }
   if (sharedTrackedChannel) {
-    emitPeerQuit(connection, {
-      nick,
-      reason,
-      self: isSelfNick(connection, nick),
-    });
+    emitPeerQuit(connection, { nick, reason, self });
+  } else if (trackedNick) {
+    emitEvent(connection, { type: 'friend-nick-offline', networkId: connection.profile.id, nick });
   }
 };
 

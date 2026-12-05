@@ -76,13 +76,15 @@ export class RuntimeWatchlistActivity {
       this.clearNetwork(event.networkId);
     } else if (event.type === 'friend-observation') {
       this.observe(event);
-    } else if (event.type === 'peer-quit' && !event.self) {
+    } else if (event.type === 'friend-nick-offline' || (event.type === 'peer-quit' && !event.self)) {
       this.tick();
+      const mapping = this.networks.getServerRules?.(event.networkId)?.caseMapping;
+      const nick = normalizeIrcIdentifier(event.nick, mapping);
       for (const friend of this.friends.list()) {
-        if (normalizeIrcIdentifier(friend.nick, this.networks.getServerRules?.(event.networkId)?.caseMapping) !== normalizeIrcIdentifier(event.nick, this.networks.getServerRules?.(event.networkId)?.caseMapping)) continue;
+        if (normalizeIrcIdentifier(friend.nick, mapping) !== nick) continue;
         const key = this.key(event.networkId, friend.id);
         const previous = this.active.get(key);
-        // A QUIT is evidence of leaving only within an existing observation.
+        // A single offline report can correct an interval only while tracking is active.
         if (previous) this.record(key, friend.id, event.networkId, 'offline', previous.transport);
       }
     }

@@ -4,6 +4,31 @@ import net from 'node:net';
 import test from 'node:test';
 import { IrcConnection } from '../server/irc.js';
 import { waitFor } from './helpers/async-test-helpers.js';
+import { createConnection } from './helpers/irc-race-test-helpers.js';
+import { createMockSocket, mockNetConnect } from './helpers/irc-test-socket-helpers.js';
+
+test('a reconnect subscribes to live watchlist updates again when the server advertises the same limit', async () => {
+  const connection = createConnection();
+  connection.setFriendNicks(['Alice']);
+  const writes: string[] = [];
+  const restore = mockNetConnect(() => createMockSocket(writes));
+  try {
+    for (const supportsMonitor of [true, true, false]) {
+      writes.length = 0;
+      connection.connect();
+      connection.lifecycle.socket!.emit('connect');
+      connection.consume(':irc.example 001 tester :Welcome\r\n');
+      connection.consume(`:irc.example 005 tester CHANTYPES=#${supportsMonitor ? ' MONITOR=60' : ''} :are supported\r\n`);
+      await Promise.resolve();
+      assert.equal(writes.includes('MONITOR + Alice\r\n'), supportsMonitor);
+      assert.equal(writes.includes('ISON Alice\r\n'), !supportsMonitor);
+      connection.disconnect();
+    }
+  } finally {
+    restore();
+    connection.dispose();
+  }
+});
 
 test('irc connection uses MONITOR updates for tracked friend presence without logging them', async () => {
   const received: string[] = [];

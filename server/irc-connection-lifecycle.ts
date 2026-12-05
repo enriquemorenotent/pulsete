@@ -42,6 +42,7 @@ export const openSocket = (
 };
 
 export const beginLogin = (connection: IrcLifecycleContext) => {
+  connection.lifecycle.serverSupport.reset();
   connection.lifecycle.lastFailureMessage = null;
   connection.lifecycle.sasl = createLoginSaslState(connection.profile);
   connection.lifecycle.pendingNickservAutoJoinTarget = resolveDeferredNickservAutoJoinTarget(

@@ -1,6 +1,6 @@
-import type { IrcCaseMapping } from '../shared/irc-server-rules.js';
+import { isServerChannel, type IrcCaseMapping } from '../shared/irc-server-rules.js';
 import type { PresenceStatus } from '../shared/protocol-chat.js';
-import { normalizeIrcIdentifier } from '../shared/irc-identifiers.js';
+import { findIrcCaseMatch, normalizeIrcIdentifier } from '../shared/irc-identifiers.js';
 import type { IrcFriendPresenceContext } from './irc-contexts.js';
 import { emitEvent, emitFriendPresence } from './irc-emit.js';
 
@@ -44,6 +44,22 @@ export const filterPresenceByTrackedNicks = (
 		nextPresenceByKey.set(normalizedNick, presence);
 	}
 	return nextPresenceByKey;
+};
+
+export const markTrackedNickOffline = (connection: Pick<IrcFriendPresenceContext, 'friendPresence' | 'lifecycle'>, nick: string) => {
+	const presence = connection.friendPresence;
+	const rules = connection.lifecycle.serverSupport.rules;
+	if (!presence.enabled || isServerChannel(nick, rules) || !findIrcCaseMatch(presence.nicks, nick, rules.caseMapping)) {
+		return false;
+	}
+	const key = normalizeIrcIdentifier(nick, rules.caseMapping);
+	// A poll started before the departure may still have outstanding replies.
+	presence.pendingIsonSnapshot?.requestedNickKeys.delete(key);
+	presence.pendingIsonSnapshot?.onlineNickKeys.delete(key);
+	presence.resolvedNicks.add(key);
+	presence.presenceByKey.delete(key);
+	presence.snapshotByKey.set(key, 'offline');
+	return true;
 };
 
 export const updateFriendPresenceStatuses = (
