@@ -5,8 +5,11 @@ import { TableKit } from '@tiptap/extension-table';
 import { Markdown } from '@tiptap/markdown';
 import { StarterKit } from '@tiptap/starter-kit';
 import { useEffect, useLayoutEffect, useRef } from 'react';
+import { cn } from '@/lib/utils.js';
+import { NotesEmojiSuggestions } from './notes-emoji-suggestions.js';
 
 const extensions = [
+  NotesEmojiSuggestions,
   StarterKit.configure({ link: { openOnClick: false, enableClickSelection: true } }),
   TableKit,
   TaskItem.configure({ nested: true }),
@@ -20,7 +23,8 @@ const extensions = [
   Markdown.configure({ markedOptions: { gfm: true, breaks: true } }),
 ];
 
-export function MarkdownNotesEditor({ id, value, placeholder, onChange }: {
+export function MarkdownNotesEditor({ id, value, placeholder, onChange, className }: {
+  className?: string;
   id: string;
   value: string;
   placeholder: string;
@@ -44,7 +48,7 @@ export function MarkdownNotesEditor({ id, value, placeholder, onChange }: {
       editorProps: {
         attributes: {
           id,
-          class: 'markdown-notes relative flex-1 rounded-sm border border-transparent px-1 py-1 text-[13px] leading-5 text-foreground/90 outline-none focus-visible:border-ring/50',
+          class: cn('markdown-notes relative flex-1 rounded-sm border border-transparent px-1 py-1 text-[13px] leading-5 text-foreground/90 outline-none focus-visible:border-ring/50', className),
           role: 'textbox',
           'aria-label': 'Notes',
           'aria-multiline': 'true',
@@ -64,7 +68,7 @@ export function MarkdownNotesEditor({ id, value, placeholder, onChange }: {
       editorRef.current = null;
       editor.destroy();
     };
-  }, [id, placeholder]);
+  }, [className, id, placeholder]);
 
   useEffect(() => {
     if (value === contentRef.current) return;

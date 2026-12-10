@@ -63,3 +63,15 @@
     content: attr(data-placeholder);
   }
 }
+
+.notes-emoji-suggestions {
+  @apply z-50 min-w-40 max-w-64 rounded-md border border-border bg-popover p-1 text-[13px] text-popover-foreground shadow-lg;
+
+  > [role="option"] {
+    @apply cursor-pointer truncate whitespace-pre rounded-sm px-2 py-1;
+
+    &:hover, &[aria-selected="true"] {
+      @apply bg-accent text-accent-foreground;
+    }
+  }
+}

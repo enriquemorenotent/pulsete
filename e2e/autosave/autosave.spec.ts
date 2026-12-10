@@ -118,6 +118,60 @@ test('DM notes render Markdown while typing and autosave the formatted document'
   await expect(requests(page)).toContainText('buffer:a: ""');
 });
 
+test('server notes render Markdown and save an emoji selected with the keyboard', async ({ page }) => {
+  await page.goto('/e2e/autosave/index.html?serverMarkdown');
+  const editor = notes(page);
+  await expect(editor.getByRole('heading', { name: 'Existing' })).toBeVisible();
+  await expect(editor.getByRole('listitem')).toHaveCount(2);
+  await editor.getByRole('heading', { name: 'Existing' }).click();
+  await editor.press('End');
+  await editor.pressSequentially(' :');
+  const picker = page.getByRole('listbox', { name: 'Emoji suggestions' });
+  await expect(picker).toBeVisible();
+  await editor.pressSequentially('thumb');
+  await expect(picker.getByRole('option').first()).toContainText(':thumbsup:');
+  await editor.press('ArrowDown');
+  const selected = picker.getByRole('option', { selected: true });
+  await expect(selected).toContainText(':thumbsdown:');
+  await page.screenshot({ path: '/tmp/pulsete-server-note-emoji.png' });
+  await editor.press('ArrowUp');
+  await editor.press('Enter');
+  await expect(picker).toHaveCount(0);
+  await expect(editor.getByRole('heading')).toHaveText('Existing 👍');
+  await editor.press('Enter');
+  await editor.pressSequentially('**Bold note**');
+  await expect(editor.locator('strong')).toHaveText('Bold note');
+  await page.clock.fastForward(650);
+  await expect(requests(page)).toContainText('network:a: "# Existing 👍');
+  await expect(requests(page)).toContainText('**Bold note**');
+  await page.getByRole('button', { name: 'Complete', exact: true }).click();
+  await page.getByRole('button', { name: 'Toggle editor' }).click();
+  await page.getByRole('button', { name: 'Toggle editor' }).click();
+  await expect(editor.getByRole('heading')).toHaveText('Existing 👍');
+  await expect(editor.locator('strong')).toHaveText('Bold note');
+});
+
+test('DM notes insert an emoji by click and let Escape keep the typed text', async ({ page }) => {
+  await page.goto('/e2e/autosave/index.html?markdown&empty');
+  const editor = notes(page);
+  const picker = page.getByRole('listbox', { name: 'Emoji suggestions' });
+  await editor.pressSequentially(':heart');
+  await picker.getByRole('option').filter({ hasText: /:heart:$/ }).click();
+  await expect(editor).toHaveText('❤️');
+  await expect(editor).toBeFocused();
+  await editor.pressSequentially(' :smile');
+  await expect(picker.getByRole('option').first()).toContainText(':smile:');
+  await editor.press('Escape');
+  await expect(picker).toHaveCount(0);
+  await editor.pressSequentially('y');
+  await expect(picker).toHaveCount(0);
+  await expect(editor).toHaveText('❤️ :smiley');
+  await editor.pressSequentially(' :wave');
+  await expect(picker).toBeVisible();
+  await editor.press('Tab');
+  await expect(picker).toHaveCount(0);
+});
+
 test('DM notes fill the remaining sidebar height with pins open or closed', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.goto('/e2e/autosave/index.html?markdown&empty');

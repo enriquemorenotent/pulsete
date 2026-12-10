@@ -128,7 +128,13 @@ function NotesEditor(props: NotesEditorProps) {
         )}
       >
         {props.markdown ? (
-          <MarkdownNotesEditor id={props.id} value={draftNotes} placeholder={props.placeholder} onChange={changeNotes} />
+          <MarkdownNotesEditor
+            id={props.id}
+            value={draftNotes}
+            placeholder={props.placeholder}
+            onChange={changeNotes}
+            className={variant === 'compact' ? 'pr-16' : undefined}
+          />
         ) : <textarea
           ref={textareaRef}
           id={props.id}

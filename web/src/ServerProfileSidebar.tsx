@@ -138,6 +138,7 @@ function NotesAccordion(props: {
     >
       <AutosaveNotesEditor
         id="server-profile-notes"
+        markdown
         notes={props.network.notes ?? ''}
         onSave={(notes) => props.onSaveNotes(props.network, notes).then(Boolean)}
         placeholder="Character, aliases, plot hooks..."
