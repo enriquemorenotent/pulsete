@@ -186,7 +186,7 @@ export class RuntimeHost {
         importLegacy: (patch, avatars) => this.runtime.http.preferences.importLegacy(patch, avatars),
       },
       drafts: {
-        save: (bufferId, body) => this.runtime.http.drafts.save(bufferId, body),
+        save: (bufferId, body, recoveryId) => this.runtime.http.drafts.save(bufferId, body, recoveryId),
       },
       avatarOverrides: {
         upsert: (input) => this.runtime.http.avatarOverrides.upsert(input),

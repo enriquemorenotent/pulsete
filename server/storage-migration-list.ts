@@ -25,6 +25,8 @@ import {
 import { migrateWorkspaceNetworks } from './storage-workspace-migration.js';
 import { ensureColumn, type StorageMigration } from './storage-migration-helpers.js';
 import {
+  recoveredDraftsSchemaSql,
+  recoveredDraftsSchemaVersion,
   userStateSchemaSql,
   userStateStorageSchemaVersion,
 } from './storage-user-state-schema.js';
@@ -230,4 +232,5 @@ export const storageMigrations: readonly StorageMigration[] = [
     CREATE INDEX idx_messages_live_conversation_arrival
     ON messages(bufferId) WHERE kind IN ('line', 'action', 'notice') AND delivery = 'live' AND importBatchId IS NULL`);
   } },
+  { version: recoveredDraftsSchemaVersion, apply: db => db.exec(recoveredDraftsSchemaSql) },
 ];

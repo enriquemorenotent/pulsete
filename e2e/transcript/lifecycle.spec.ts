@@ -60,6 +60,7 @@ async function openChat(page: Page, count = 1) {
   const unread = page.getByRole('button', { name: /^Open Alice.*unread/ });
   return {
     publish,
+    snapshot,
     reads,
     unread,
     pinButton: page.getByRole('button', { name: /Open pinned message from/i }),
@@ -163,6 +164,51 @@ test('a nickname merge keeps the editor focused and saves pending text to the su
   await expect.poll(() => saved).toEqual([['/api/buffers/surviving/draft', 'unfinished text']]);
   await expect(editor).toHaveValue('unfinished text');
   await expect(editor).toBeFocused();
+});
+
+test('a recovered draft survives reload and can be edited and sent independently', async ({ page }) => {
+  const chat = await openChat(page);
+  const editor = page.getByRole('textbox', { name: 'Message', exact: true });
+  const surviving = { ...alice, id: 'surviving' };
+  const primary = { bufferId: surviving.id, networkId: alice.networkId, updatedAt: 1, body: 'main reply' };
+  const writes: Array<{ recoveryId?: string; body: string }> = [];
+  await page.route('**/api/buffers/surviving/draft', async route => {
+    const data = route.request().postDataJSON();
+    writes.push(data);
+    const draft = { ...primary, updatedAt: writes.length + 1,
+      recovered: data.body ? [{ id: data.recoveryId, body: data.body }] : [] };
+    chat.snapshot.drafts = [draft];
+    const change = chat.publish({ type: 'draft.upsert', draft });
+    await route.fulfill({ json: { draft, messages: [change] } });
+  });
+  await editor.fill('  reply in progress  ');
+  chat.publish({ type: 'buffer.upsert', buffer: surviving });
+  chat.publish({ type: 'draft.upsert', draft: primary });
+  chat.publish({ type: 'buffer.remove', networkId: alice.networkId,
+    bufferId: alice.id, replacementBufferId: surviving.id });
+  chat.snapshot.buffers = [makeBuffer({ id: 'server' }), surviving];
+  await expect(editor).toHaveValue(primary.body);
+  await expect.poll(() => writes.length).toBe(1);
+  const recoveryId = writes[0]?.recoveryId;
+  expect(recoveryId).toBeTruthy();
+  expect(writes[0]?.body).toBe('  reply in progress  ');
+  await page.reload();
+  await page.getByRole('button', { name: /^Open Alice/ }).click();
+  await expect(editor).toHaveValue(primary.body);
+  const recover = page.getByRole('button', { name: /View recovered draft/ });
+  await recover.click();
+  await expect(editor).toBeFocused();
+  await expect(editor).toHaveValue('  reply in progress  ');
+  await editor.fill('edited reply');
+  await editor.press('ArrowDown');
+  await expect(editor).toHaveValue(primary.body);
+  await expect.poll(() => writes[1]).toEqual({ recoveryId, body: 'edited reply' });
+  await editor.press('ArrowUp');
+  await expect(editor).toHaveValue('edited reply');
+  await editor.press('Enter');
+  await expect.poll(() => writes[2]).toEqual({ recoveryId, body: '' });
+  await expect(editor).toHaveValue(primary.body);
+  await expect(recover).toHaveCount(0);
 });
 
 test('sending an oversized UTF-8 draft leaves the original text editable', async ({ page }) => {

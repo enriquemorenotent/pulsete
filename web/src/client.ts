@@ -73,10 +73,10 @@ export const api = {
     method: 'POST',
     body: JSON.stringify(payload),
   }),
-  saveDraft: (bufferId: string, body: string, signal?: AbortSignal) =>
+  saveDraft: (bufferId: string, body: string, signal?: AbortSignal, recoveryId?: string) =>
     apiRequest<{ draft: BufferDraft | null; messages: ServerMessage[] }>(
       `/api/buffers/${encodeURIComponent(bufferId)}/draft`,
-      { method: 'PUT', body: JSON.stringify({ body }), signal },
+      { method: 'PUT', body: JSON.stringify({ body, recoveryId }), signal },
     ),
   saveAvatarOverride: (payload: {
     networkId: string;

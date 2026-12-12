@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { AutosaveQueue } from './autosave-queue.js';
-import { followConversationEdits } from './conversation-autosave.js';
+import { followConversationEdits, subscribeDraftSaves } from './conversation-autosave.js';
 import { notesAutosave } from './notes-autosave.js';
 import type { ServerMessage } from '../../shared/protocol-messages.js';
 import type { DesktopEdits } from '../../shared/desktop-edits.js';
@@ -118,9 +118,7 @@ export function AppEffects(props: AppEffectsProps) {
 
   useEffect(() => {
     draftSaveQueue.resume();
-    const unsubscribe = props.composer.subscribeDrafts((bufferId, body) => {
-      draftSaveQueue.enqueue(bufferId, body);
-    });
+    const unsubscribe = subscribeDraftSaves(props.composer, draftSaveQueue, props.saveDraft);
     const flush = () => draftSaveQueue.flush();
     const unsubscribeQuit = window.pulseteEdits?.onFlush(async () => {
       const results = await Promise.all([draftSaveQueue.flushAndWait(), notesAutosave.flushAndWait()]);
@@ -135,7 +133,7 @@ export function AppEffects(props: AppEffectsProps) {
       window.removeEventListener('pagehide', flush);
       draftSaveQueue.stop();
     };
-  }, [props.composer, draftSaveQueue]);
+  }, [props.composer, props.saveDraft, draftSaveQueue]);
 
   useEffect(() => {
     if (phase !== 'ready' || !browserStorageImportPending) {

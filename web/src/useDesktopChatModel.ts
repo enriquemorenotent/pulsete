@@ -1,4 +1,4 @@
-import { useMemo } from 'react';
+import { useMemo, useSyncExternalStore } from 'react';
 import { resolveCurrentChannelAutoJoinState } from './channel-autojoin.js';
 import { buildComposerCompletionModel } from './composer-completion.js';
 import {
@@ -66,6 +66,8 @@ export function useDesktopChatModel({
   const channelAutoJoin = resolveCurrentChannelAutoJoinState(networks, workspace);
   const composerContextKey = workspace.selectedBuffer?.id ?? null;
   const draft = useComposerDraft(composer, composerContextKey);
+  const recoveries = useSyncExternalStore(composer.subscribe,
+    () => composer.getRecoveries(composerContextKey), () => undefined);
   const composerCompletion = useMemo(() => buildComposerCompletionModel(workspace), [workspace]);
   const canUseBufferHistoryTools =
     workspace.selectedBuffer?.kind === 'channel'
@@ -130,6 +132,12 @@ export function useDesktopChatModel({
       contactRuleHandlers,
       showMedia,
       draft,
+      draftNavigation: recoveries ? {
+        count: recoveries.entries.length,
+        position: recoveries.selectedId
+          ? recoveries.entries.length - recoveries.entries.findIndex(entry => entry.id === recoveries.selectedId)
+          : 0,
+      } : undefined,
       focusContextKey: composerContextKey,
       completionEnabled: composerCompletion.enabled,
       completionContextKey: composerCompletion.contextKey,
@@ -211,6 +219,7 @@ export function useDesktopChatModel({
       contactNotifications.removeChannel,
       contactNotifications.settings,
       draft,
+      recoveries,
       friends,
       externalAvatarsEnabled,
       showMedia,

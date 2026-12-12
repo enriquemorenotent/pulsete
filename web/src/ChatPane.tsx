@@ -3,7 +3,7 @@ import type { BufferState, ChatMessage, MutedNickState, NetworkProfile, NickEmoj
 import type { NetworkUserIdentity } from '../../shared/user-identity.js';
 import type { ChannelListState } from './app-types.js';
 import { ChannelListDialog } from './ChannelListDialog.js';
-import { ChatPaneComposer } from './ChatPaneComposer.js';
+import { ChatPaneComposer, type DraftNavigation } from './ChatPaneComposer.js';
 import { ChatPaneHeader } from './ChatPaneHeader.js';
 import { ChatPaneMessageList } from './ChatPaneMessageList.js';
 import { ChatPaneStatusBanner } from './ChatPaneStatusBanner.js';
@@ -31,6 +31,7 @@ export type ChatPaneProps = {
   selectedQueryUser?: QueryProfileAvatarUser | null;
   selectedMessages: ChatMessage[];
   draft: string;
+  draftNavigation?: DraftNavigation;
   replySuggestion?: string | null;
   sendFile?: ReactNode;
   fileTransferStatus?: ReactNode;
@@ -200,6 +201,7 @@ export const ChatPane = memo(function ChatPane(props: ChatPaneProps) {
       {props.workspace.composerMode !== 'hidden' ? (
         <ChatPaneComposer
           draft={props.draft}
+          draftNavigation={props.draftNavigation}
           replySuggestion={props.replySuggestion}
           sendFile={props.sendFile}
           onDismissReplySuggestion={props.onDismissReplySuggestion}

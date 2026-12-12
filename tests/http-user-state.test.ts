@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { randomUUID } from 'node:crypto';
 import test from 'node:test';
 import { createNetworkInput } from './helpers/http-server-helpers.js';
 import { requestJson } from './helpers/http-request-helpers.js';
@@ -33,6 +34,41 @@ test('draft and notes uploads allow UTF-8 and JSON overhead without removing the
   } finally {
     await context.close();
   }
+});
+
+test('recovered drafts can be retried, edited and cleared without replacing other drafts', async () => {
+  const context = await createHttpRuntimeContext({ websocket: true });
+  try {
+    const network = context.storage.networks.upsert(createNetworkInput({ workspaceOpen: true }));
+    const query = context.storage.conversations.upsertQuery(network.id, 'Alice');
+    const other = context.storage.conversations.upsertQuery(network.id, 'Bob');
+    const put = (body: string, recoveryId?: string, bufferId = query.id) =>
+      requestJson(context.port, 'PUT', `/api/buffers/${bufferId}/draft`, { body, recoveryId });
+    const id = randomUUID();
+    const draft = () => context.storage.drafts.get(query.id);
+    await put('original');
+    assert.ok(context.socket);
+    const broadcast = waitForWebSocketMessageType(context.socket, 'draft.upsert');
+    const result = await put('  extra  ', id);
+    assert.equal(result.status, 200);
+    assert.deepEqual((await broadcast).draft, result.json.draft);
+    await put('  extra  ', id);
+    assert.deepEqual(draft()?.recovered, [{ id, body: '  extra  ' }]);
+    assert.equal((await put('bad', 'not-an-id')).status, 400);
+    assert.equal((await put('bad', id, other.id)).status, 400);
+    assert.equal(context.storage.drafts.get(other.id), null);
+    assert.equal((await put('a'.repeat(maxDraftCharacters + 1), id)).status, 400);
+    assert.equal((await put('\u0001'.repeat(maxDraftCharacters), id)).status, 200);
+    assert.equal(draft()?.body, 'original');
+    await put('updated', id);
+    await put('');
+    assert.equal(draft()?.body, '');
+    assert.deepEqual(draft()?.recovered, [{ id, body: 'updated' }]);
+    const removal = waitForWebSocketMessageType(context.socket, 'draft.remove');
+    assert.equal((await put('', id)).json.draft, null);
+    assert.equal((await removal).bufferId, query.id);
+    assert.equal(draft(), null);
+  } finally { await context.close(); }
 });
 
 test('preference and draft routes persist changes and broadcast snapshots', async () => {

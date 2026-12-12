@@ -20,9 +20,9 @@ export const createPreferenceActions = ({
       failureValue: false,
       mapResult: () => true,
     }),
-    async saveDraft(bufferId: string, body: string, signal?: AbortSignal): Promise<SaveResult> {
+    async saveDraft(bufferId: string, body: string, signal?: AbortSignal, recoveryId?: string): Promise<SaveResult> {
       try {
-        const result = await api.saveDraft(bufferId, body, signal);
+        const result = await api.saveDraft(bufferId, body, signal, recoveryId);
         if (!signal?.aborted) applyServerMessages(result.messages);
         return true;
       } catch (error) {

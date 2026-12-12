@@ -95,6 +95,9 @@ const deleteEmptyDuplicateQueryBuffers = (db: SqliteDb) => {
     if (tableExists(db, 'buffer_drafts') && db.prepare(
       "SELECT bufferId FROM buffer_drafts WHERE bufferId = ? AND body <> ''",
     ).get(row.id)) continue;
+    if (tableExists(db, 'recovered_drafts') && db.prepare(
+      'SELECT id FROM recovered_drafts WHERE bufferId = ?',
+    ).get(row.id)) continue;
     const candidates = queryBuffersWithMessagesForAlias(db, row.networkId, row.targetKey, row.id);
     if (candidates.length === 1) {
       db.prepare('DELETE FROM buffers WHERE id = ?').run(row.id);

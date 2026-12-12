@@ -71,11 +71,11 @@ export const createRuntimeUserStateServices = (
     },
   };
   const drafts: RuntimeDraftMutations = {
-    save: (bufferId, body) => {
+    save: (bufferId, body, recoveryId) => {
       if (!store.conversations.getBuffer(bufferId)) {
         throw notFound('Buffer not found');
       }
-      const draft = store.drafts.save(bufferId, body);
+      const draft = store.drafts.save(bufferId, body, recoveryId);
       return publishMutation({
         draft,
         messages: [draft

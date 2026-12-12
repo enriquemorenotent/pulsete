@@ -21,6 +21,7 @@ const backupChannelUser = { account: 'alice', away: false, host: 'example.test',
 const backupAvatar = Buffer.from([
   0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a,
 ]);
+const recovered = { id: 'bb642974-fe40-473a-92e8-176132fb4932', body: 'second unsent reply' };
 
 test('backup export and import fully replace stored app data', async () => {
   const context = await createBackupServer();
@@ -93,6 +94,7 @@ test('backup export and import fully replace stored app data', async () => {
     assert.equal(restored.preferences.get().hideOfflineFriends, true);
     assert.equal(restored.preferences.get().rightSidebarWidth, 336);
     assert.equal(restored.drafts.get(original.queryId)?.body, 'unfinished backup reply');
+    assert.deepEqual(restored.drafts.get(original.queryId)?.recovered, [recovered]);
     const avatar = restored.avatarOverrides.get(original.avatarId);
     assert.equal(avatar?.nick, 'Alice');
     assert.deepEqual(restored.avatarOverrides.getSource(original.avatarId)?.data, backupAvatar);
@@ -257,6 +259,7 @@ const seedBackupFixture = (host: RuntimeHost) => {
   });
   storage.preferences.markLegacyBrowserImported();
   storage.drafts.save(query.id, 'unfinished backup reply');
+  storage.drafts.save(query.id, recovered.body, recovered.id);
   const avatar = storage.avatarOverrides.upsert({
     data: backupAvatar,
     identity: { kind: 'account', value: 'alice' },
@@ -292,6 +295,7 @@ const assertBackupTables = (databasePath: string) => {
     assert.equal(readCount(db, 'message_search_fts'), 1);
     assert.equal(readCount(db, 'workspace_preferences'), 1);
     assert.equal(readCount(db, 'buffer_drafts'), 1);
+    assert.equal(readCount(db, 'recovered_drafts'), 1);
     assert.equal(readCount(db, 'user_avatar_overrides'), 1);
   } finally {
     db.close();

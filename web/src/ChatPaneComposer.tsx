@@ -52,8 +52,11 @@ export const shouldFocusChatPaneComposerFromRequest = (
   nextRequestId: number,
 ) => previousRequestId !== nextRequestId;
 
+export type DraftNavigation = { count: number; position: number };
+
 type ChatPaneComposerProps = {
   draft: string;
+  draftNavigation?: DraftNavigation;
   replySuggestion?: string | null;
   sendFile?: ReactNode;
   onDismissReplySuggestion?: () => void;
@@ -151,8 +154,34 @@ export function ChatPaneComposer(props: ChatPaneComposerProps) {
     props.onDraftChange(result.draft);
   };
 
+  const navigation = props.draftNavigation;
+  const switchDraft = (recall: () => void) => {
+    completionSessionRef.current = null;
+    props.onDismissReplySuggestion?.();
+    recall();
+    inputRef.current?.focus();
+  };
   return (
-    <footer className="flex shrink-0 items-center gap-2 border-t border-border bg-[#171c25] px-5 py-4">
+    <footer className={cn('flex shrink-0 items-center gap-2 border-t border-border bg-[#171c25] px-5 py-4',
+      navigation && 'flex-wrap')}>
+      {navigation ? (
+        <div className="flex w-full shrink-0 items-center gap-3 text-xs text-muted-foreground">
+          <span>{navigation.position === 0 ? 'Main draft' : navigation.count === 1
+            ? 'Recovered draft' : `Recovered draft ${navigation.position} of ${navigation.count}`}</span>
+          {navigation.position < navigation.count ? (
+            <button type="button" className="text-sky-300 hover:underline"
+              onClick={() => switchDraft(props.onRecallOlderDraft)}>
+              ↑ {navigation.position ? 'Older draft' : 'View recovered draft'}
+            </button>
+          ) : null}
+          {navigation.position > 0 ? (
+            <button type="button" className="text-sky-300 hover:underline"
+              onClick={() => switchDraft(props.onRecallNewerDraft)}>
+              ↓ {navigation.position === 1 ? 'Back to main draft' : 'Newer draft'}
+            </button>
+          ) : null}
+        </div>
+      ) : null}
       {prompt.prefixSymbol ? (
         <div
           className="flex h-10 min-w-9 shrink-0 items-center justify-center rounded-lg bg-amber-300/12 px-2 font-mono text-[12px] font-semibold text-amber-300 ring-1 ring-inset ring-amber-300/20"
@@ -216,13 +245,11 @@ export function ChatPaneComposer(props: ChatPaneComposerProps) {
             }
             event.preventDefault();
             if (action === 'recall-older') {
-              props.onDismissReplySuggestion?.();
-              props.onRecallOlderDraft();
+              switchDraft(props.onRecallOlderDraft);
               return;
             }
             if (action === 'recall-newer') {
-              props.onDismissReplySuggestion?.();
-              props.onRecallNewerDraft();
+              switchDraft(props.onRecallNewerDraft);
               return;
             }
             if (action === 'send') {

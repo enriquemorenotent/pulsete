@@ -1,7 +1,7 @@
 import { useSyncExternalStore } from 'react';
+import { ComposerRecoveries } from './composer-recoveries.js';
 import {
   appendRejectedComposerHistoryEntry,
-  hasStoredComposerDraft,
   initialComposerDraftState,
   type ComposerController,
   type ComposerDraftState,
@@ -14,12 +14,17 @@ import {
 import type { BufferDraft } from '../../shared/protocol-preferences.js';
 
 type Listener = () => void;
+type DraftListener = (bufferId: string, body: string, recoveryId?: string) => void;
 
 export type ComposerStoreApi = ComposerController & {
   recoverRejectedDraft: (bufferId: string, body: string) => 'restored' | 'history';
   getState: () => ComposerDraftState;
   subscribe: (listener: Listener) => () => void;
-  subscribeDrafts: (listener: (bufferId: string, body: string) => void) => () => void;
+  subscribeDrafts: (listener: DraftListener) => () => void;
+  getPrimaryDraft: ComposerController['getDraft'];
+  setPrimaryDraft: (bufferId: string, body: string) => void;
+  setRecoveredDraft: (bufferId: string, body: string, id: string) => void;
+  getRecoveries: ComposerRecoveries['get'];
   applyServerDrafts: (drafts: readonly BufferDraft[]) => void;
 };
 
@@ -29,38 +34,75 @@ const notifyListeners = (listeners: Set<Listener>) => {
   }
 };
 
+// While browsing sent messages the editor displays a history entry. The
+// primary draft is the text that Down will restore after leaving history.
+const syncPrimaryDraft = (state: ComposerDraftState, key: string, body: string) => {
+  const context = state[key];
+  if (context?.history.index == null) return setComposerDraftForContext(state, key, body);
+  if (context.history.draftBeforeNavigation === body) return state;
+  return {
+    ...state,
+    [key]: { ...context, history: { ...context.history, draftBeforeNavigation: body } },
+  };
+};
+
 export const createComposerStore = (
   initialState: ComposerDraftState = initialComposerDraftState,
 ): ComposerStoreApi => {
   let state = initialState;
   const listeners = new Set<Listener>();
-  const draftListeners = new Set<(bufferId: string, body: string) => void>();
+  const draftListeners = new Set<DraftListener>();
+  const recoveries = new ComposerRecoveries();
   let serverDraftBufferIds = new Set<string>();
   const dirtyDrafts = new Map<string, string>();
 
   const update = (
     updater: (current: ComposerDraftState) => ComposerDraftState,
+    recoveriesChanged = false,
   ) => {
     const nextState = updater(state);
-    if (nextState === state) {
+    if (nextState === state && !recoveriesChanged) {
       return;
     }
     state = nextState;
     notifyListeners(listeners);
   };
 
+  const inHistory = (key: string | null) => !!key && state[key]?.history.index != null;
+  const getDraft = (key: string | null) =>
+    (!inHistory(key) ? recoveries.selected(key)?.body : undefined) ?? readComposerDraft(state, key);
+  const setPrimaryDraft = (bufferId: string, body: string, editVisible = false) => {
+    dirtyDrafts.set(bufferId, body);
+    const set = editVisible ? setComposerDraftForContext : syncPrimaryDraft;
+    update(current => set(current, bufferId, body));
+    for (const listener of draftListeners) listener(bufferId, body);
+  };
+  const setRecoveredDraft = (bufferId: string, body: string, id: string) => {
+    recoveries.edit(bufferId, id, body);
+    notifyListeners(listeners);
+    for (const listener of draftListeners) listener(bufferId, body, id);
+  };
+  const step = (key: string | null, direction: 'older' | 'newer') => {
+    if (!inHistory(key) && recoveries.step(key, direction)) notifyListeners(listeners);
+    else update(current => stepComposerHistoryForContext(current, key, direction));
+  };
+
   return {
+    getDraft,
+    setPrimaryDraft,
+    setRecoveredDraft,
+    getPrimaryDraft: key => key && inHistory(key) ? state[key].history.draftBeforeNavigation : readComposerDraft(state, key),
+    getRecoveries: key => inHistory(key) ? undefined : recoveries.get(key),
     recoverRejectedDraft: (bufferId, body) => {
-      if (readComposerDraft(state, bufferId) || state[bufferId]?.history.index != null) {
+      if (getDraft(bufferId) || inHistory(bufferId)) {
         update((current) => appendRejectedComposerHistoryEntry(current, bufferId, body));
         return 'history';
       }
-      update((current) => setComposerDraftForContext(current, bufferId, body));
-      dirtyDrafts.set(bufferId, body);
-      for (const listener of draftListeners) listener(bufferId, body);
+      setPrimaryDraft(bufferId, body);
       return 'restored';
     },
     applyServerDrafts: (drafts) => {
+      const recoveriesChanged = recoveries.apply(drafts);
       const incoming = new Map(drafts.map((draft) => [draft.bufferId, draft.body]));
       const nextServerDraftBufferIds = new Set(incoming.keys());
       update((current) => {
@@ -68,46 +110,33 @@ export const createComposerStore = (
         for (const bufferId of new Set([...serverDraftBufferIds, ...nextServerDraftBufferIds])) {
           const body = incoming.get(bufferId) ?? '';
           const dirty = dirtyDrafts.get(bufferId);
-          if (dirty !== undefined) {
-            if (dirty === body) {
-              dirtyDrafts.delete(bufferId);
-            }
-            next = setComposerDraftForContext(next, bufferId, dirty);
-            continue;
-          }
-          next = setComposerDraftForContext(next, bufferId, body);
+          if (dirty === body) dirtyDrafts.delete(bufferId);
+          next = syncPrimaryDraft(next, bufferId, dirty ?? body);
         }
         return next;
-      });
+      }, recoveriesChanged);
       serverDraftBufferIds = nextServerDraftBufferIds;
     },
-    getDraft: (contextKey) => readComposerDraft(state, contextKey),
     getState: () => state,
-    hasDraft: (contextKey) => hasStoredComposerDraft(state, contextKey),
+    hasDraft: key => Boolean(getDraft(key).trim() || recoveries.get(key)),
     pruneContexts: (contextKeys) => {
       const active = new Set(contextKeys);
+      const recoveriesChanged = recoveries.prune(active);
       for (const id of dirtyDrafts.keys()) {
         if (!active.has(id)) dirtyDrafts.delete(id);
       }
-      update((current) => pruneComposerDraftContexts(current, active));
+      update((current) => pruneComposerDraftContexts(current, active), recoveriesChanged);
     },
     recordComposerEntry: (contextKey, entry) => {
       update((current) => pushComposerHistoryEntryForContext(current, contextKey, entry));
     },
-    recallNewerDraft: (contextKey) => {
-      update((current) => stepComposerHistoryForContext(current, contextKey, 'newer'));
-    },
-    recallOlderDraft: (contextKey) => {
-      update((current) => stepComposerHistoryForContext(current, contextKey, 'older'));
-    },
+    recallNewerDraft: key => step(key, 'newer'),
+    recallOlderDraft: key => step(key, 'older'),
     setDraft: (contextKey, value) => {
-      update((current) => setComposerDraftForContext(current, contextKey, value));
-      if (contextKey) {
-        dirtyDrafts.set(contextKey, value);
-        for (const listener of draftListeners) {
-          listener(contextKey, value);
-        }
-      }
+      if (!contextKey) return;
+      const selected = !inHistory(contextKey) && recoveries.selected(contextKey);
+      if (selected) setRecoveredDraft(contextKey, value, selected.id);
+      else setPrimaryDraft(contextKey, value, true);
     },
     subscribe(listener) {
       listeners.add(listener);

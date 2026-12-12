@@ -96,7 +96,7 @@ export type RuntimePreferenceMutations = {
 };
 
 export type RuntimeDraftMutations = {
-  save(bufferId: string, body: string): {
+  save(bufferId: string, body: string, recoveryId?: string): {
     draft: ReturnType<RuntimeStore['drafts']['get']>;
     messages: readonly ServerMessage[];
   };

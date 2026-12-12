@@ -19,7 +19,7 @@ import {
 import { currentStorageSchemaVersion, getStorageSchemaVersion, readSupportedStorageVersion } from './storage-migrations.js';
 import { hasEncryptedNetworkPasswords } from './storage-networks.js';
 import { openSqliteDatabase, type SqliteDb } from './storage-sqlite.js';
-import { userStateStorageSchemaVersion } from './storage-user-state-schema.js';
+import { recoveredDraftsSchemaVersion, userStateStorageSchemaVersion } from './storage-user-state-schema.js';
 
 const backupFormat = 'pulsete.backup.v2';
 const sqliteHeader = 'SQLite format 3\u0000';
@@ -197,6 +197,7 @@ const hasRequiredTables = (db: SqliteDb, version: number) =>
       'buffer_drafts',
       'user_avatar_overrides',
     ] : []),
+    ...(version >= recoveredDraftsSchemaVersion ? ['recovered_drafts'] : []),
   ].every((table) =>
     Boolean(db.prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name = ?").get(table))
   );

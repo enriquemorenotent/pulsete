@@ -95,10 +95,17 @@ export const workspacePreferencesPatchSchema = z.object({
 }).strict();
 export type WorkspacePreferencesPatch = z.infer<typeof workspacePreferencesPatchSchema>;
 
+export const recoveredDraftSchema = z.object({
+  id: z.string().uuid(),
+  body: z.string().min(1).max(maxDraftCharacters),
+});
+export type RecoveredDraft = z.infer<typeof recoveredDraftSchema>;
+
 export const bufferDraftSchema = z.object({
   bufferId: z.string().min(1),
   networkId: z.string().min(1),
   body: z.string().max(maxDraftCharacters),
+  recovered: z.array(recoveredDraftSchema).optional(),
   updatedAt: z.number().int().nonnegative(),
 });
 export type BufferDraft = z.infer<typeof bufferDraftSchema>;

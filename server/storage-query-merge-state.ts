@@ -13,6 +13,7 @@ export const queryDraftsConflict = (db: SqliteDb, leftId: string, rightId: strin
 };
 
 export const preserveQueryDraft = (db: SqliteDb, fromId: string, toId: string) => {
+  db.prepare('UPDATE recovered_drafts SET bufferId = ? WHERE bufferId = ?').run(toId, fromId);
   if (!getDraft(db, toId)) {
     db.prepare("DELETE FROM buffer_drafts WHERE bufferId = ? AND body = ''").run(toId);
     db.prepare('UPDATE buffer_drafts SET bufferId = ? WHERE bufferId = ?').run(toId, fromId);

@@ -1,4 +1,15 @@
 export const userStateStorageSchemaVersion = 30;
+export const recoveredDraftsSchemaVersion = 44;
+
+export const recoveredDraftsSchemaSql = `
+  CREATE TABLE IF NOT EXISTS recovered_drafts (
+    id TEXT PRIMARY KEY,
+    bufferId TEXT NOT NULL REFERENCES buffers(id) ON DELETE CASCADE,
+    body TEXT NOT NULL,
+    updatedAt INTEGER NOT NULL
+  );
+  CREATE INDEX IF NOT EXISTS idx_recovered_drafts_buffer ON recovered_drafts(bufferId);
+`;
 
 export const userStateSchemaSql = `
   CREATE TABLE IF NOT EXISTS workspace_preferences (

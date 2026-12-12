@@ -38,6 +38,7 @@ export class AutosaveQueue {
   setSave(save: Save) { this.saveValue = save; }
   resume() { this.active = true; }
   getSnapshot(key: string) { return this.entries.get(key)?.snapshot; }
+  keys() { return this.entries.keys(); }
 
   take(key: string) {
     const entry = this.entries.get(key);

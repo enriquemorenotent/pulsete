@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { randomUUID } from 'node:crypto';
 import test from 'node:test';
 import { Storage, makeStorageFile, openSqliteDatabase } from './helpers/storage-test-helpers.js';
 import { createNetworkInput } from './helpers/runtime-test-common.js';
@@ -13,6 +14,37 @@ import { dispatchInboundServerMessage } from '../web/src/server-message-actions.
 import { decodeServer } from '../shared/protocol-messages.js';
 
 const account = (value: string) => ({ kind: 'account' as const, value });
+
+test('recoveries from both sides follow the surviving ID through restart and independent clears', () => {
+  const path = makeStorageFile();
+  const first = new Storage(path);
+  const network = first.networks.upsert(createNetworkInput());
+  const survivor = first.conversations.upsertQuery(network.id, 'old');
+  const source = first.conversations.upsertQuery(network.id, 'new');
+  const one = { id: randomUUID(), body: '  draft one  ' };
+  const two = { id: randomUUID(), body: 'draft two' };
+  first.drafts.save(survivor.id, one.body, one.id);
+  first.drafts.save(source.id, 'current');
+  first.drafts.save(source.id, two.body, two.id);
+  const result = first.conversations.recordObservedQueryNickChange(network.id, 'old', 'new')!;
+  assert.deepEqual(result.removedBufferIds, [source.id]);
+  first.close();
+  const next = new Storage(path);
+  try {
+    const draft = next.drafts.get(survivor.id);
+    assert.equal(draft?.body, 'current');
+    assert.deepEqual(draft.recovered, [one, two]);
+    assert.deepEqual(next.snapshot().drafts, [draft]);
+    assert.equal(next.drafts.get(source.id), null);
+    const remaining = next.drafts.save(survivor.id, '', two.id);
+    assert.deepEqual(remaining?.recovered, [one]);
+    assert.equal(remaining?.body, 'current');
+    next.drafts.save(survivor.id, '');
+    assert.deepEqual(next.snapshot().drafts?.[0]?.recovered, [one]);
+    next.networks.delete(network.id);
+    assert.deepEqual(next.snapshot().drafts, []);
+  } finally { next.close(); }
+});
 
 for (const draft of ['only destination', 'identical', 'different']) {
   test(`nick-change merge preserves notes and ${draft} drafts across restart`, () => {
