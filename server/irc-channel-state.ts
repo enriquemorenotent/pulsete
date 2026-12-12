@@ -104,6 +104,7 @@ export const forgetReconnectChannel = (connection: IrcChannelStateContext, chann
 };
 
 export const removeChannelSession = (connection: IrcChannelStateContext, channel: string) => {
+  connection.history.session?.left(channel);
   const key = resolveTrackedChannelKey(connection, channel, false);
   if (!key) {
     return null;

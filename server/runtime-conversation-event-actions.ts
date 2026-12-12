@@ -3,6 +3,7 @@ import type { MessageKind } from '../shared/protocol-chat.js';
 import type { ServerMessage } from '../shared/protocol-messages.js';
 import { isUserMuted, resolveMutedTarget } from '../shared/muted-nicks.js';
 import { isSameIrcIdentifier } from './irc-parser.js';
+import { isTaggedMessageId } from './irc-message-tags.js';
 import { isServiceNick } from './irc-services.js';
 import type { RuntimeEvent } from './irc-types.js';
 import {
@@ -66,6 +67,8 @@ export const handleRuntimeConversationMessageEvent = (
   options: RuntimeConversationServiceOptions,
   event: Extract<RuntimeEvent, { type: 'message' }>,
 ) => {
+  // A live delivery can arrive just after the same server ID was replayed.
+  if (isTaggedMessageId(event.message.id) && options.conversations.getMessageById(event.message.id)) return [];
   const openTargetNotice = event.message.kind === 'notice'
     && event.message.target !== 'server'
     && !isChannelTarget(event.message.target, options.conversations.getServerRules(event.message.networkId))

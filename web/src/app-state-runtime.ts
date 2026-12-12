@@ -119,6 +119,7 @@ export const reduceRuntimeDomain = (
           ...domain.networkStates,
           [action.networkId]: {
             phase: action.phase,
+            ...(action.historyRecovery ? { historyRecovery: action.historyRecovery } : {}),
             serverName: action.serverName,
       ...(action.vpnServer ? { vpnServer: action.vpnServer } : {}),
             nick: action.nick,

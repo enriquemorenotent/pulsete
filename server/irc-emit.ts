@@ -52,6 +52,7 @@ export const emitState = (connection: IrcStateContext) => {
     type: 'state',
     networkId: connection.profile.id,
     phase: lifecycle.connected ? 'connected' : lifecycle.socket ? 'connecting' : 'offline',
+    ...(lifecycle.historyRecovery ? { historyRecovery: lifecycle.historyRecovery } : {}),
     serverName: lifecycle.serverName,
       ...(lifecycle.vpnServer ? { vpnServer: lifecycle.vpnServer } : {}),
     nick: lifecycle.currentNick,

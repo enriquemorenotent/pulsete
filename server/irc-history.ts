@@ -21,6 +21,7 @@ export const shouldRequestBatchCapability = (offered: ReadonlySet<string>, reque
   offered.has('batch') && (offered.has('labeled-response') || hasChatHistoryName(requested));
 
 export const requestLatestChatHistory = (connection: ChatHistoryConnection, channel: string) => {
+  if (connection.history.session) return connection.history.session.joined(channel);
   if (!canRequestLatestChatHistory(connection, channel)) {
     return false;
   }
@@ -72,7 +73,7 @@ const hasPendingHistoryForTarget = (connection: Pick<ChatHistoryConnection, 'his
 const hasActiveHistoryBatchForTarget = (connection: Pick<ChatHistoryConnection, 'history'> & Partial<Pick<ChatHistoryConnection, 'lifecycle'>>, target: string) =>
   Array.from(connection.history.batchTargetById.values()).some((activeTarget) => isSameIrcIdentifier(activeTarget, target, connection.lifecycle?.serverSupport?.rules.caseMapping));
 
-const resolveChatHistoryLimit = (connection: ChatHistoryConnection) => {
+export const resolveChatHistoryLimit = (connection: Pick<ChatHistoryConnection, 'lifecycle'>) => {
   const advertised = connection.lifecycle.serverSupport?.rules.historyLimit;
   if (advertised !== null && advertised !== undefined) return advertised === 0 ? defaultHistoryLimit : Math.min(advertised, defaultHistoryLimit);
   for (const name of historyLimitValueNames) {

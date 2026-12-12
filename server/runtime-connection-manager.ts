@@ -5,6 +5,7 @@ import type { BufferState, FriendState, NetworkProfile } from '../shared/protoco
 import type { ServerMessage } from '../shared/protocol-messages.js';
 import { IrcConnection } from './irc.js';
 import type { RuntimeEvent } from './irc-types.js';
+import type { HistoryPersistence } from './history-recovery.js';
 import { requireRuntimeNetwork } from './runtime-network-guard.js';
 import { RuntimeEventRouter } from './runtime-event-router.js';
 import type {
@@ -15,6 +16,7 @@ import type {
 
 type RuntimeConnectionManagerOptions = {
   eventRouter: RuntimeEventRouter;
+  history?: HistoryPersistence;
   onConnectionEvent?(event: RuntimeEvent): void;
   conversations: Pick<RuntimeConversationStore, 'listBuffers' | 'listQueryNickAliases'>;
   friends: Pick<RuntimeFriendStore, 'list'>;
@@ -23,6 +25,7 @@ type RuntimeConnectionManagerOptions = {
 };
 
 export class RuntimeConnectionManager {
+  private readonly history?: HistoryPersistence;
   private readonly conversations: RuntimeConnectionManagerOptions['conversations'];
   private readonly friends: Pick<RuntimeFriendStore, 'list'>;
   private readonly eventRouter: RuntimeEventRouter;
@@ -32,6 +35,7 @@ export class RuntimeConnectionManager {
   readonly connections = new Map<string, IrcConnection>();
 
   constructor(options: RuntimeConnectionManagerOptions) {
+    this.history = options.history;
     this.conversations = options.conversations;
     this.friends = options.friends;
     this.eventRouter = options.eventRouter;
@@ -66,6 +70,7 @@ export class RuntimeConnectionManager {
     let connection = this.connections.get(networkId);
     if (!connection) {
       connection = new IrcConnection(profile, {
+        history: this.history,
         onEvent: (event) => this.handleConnectionEvent(event),
       });
       connection.setFriendNicks(this.listTrackedPresenceNicks(networkId));

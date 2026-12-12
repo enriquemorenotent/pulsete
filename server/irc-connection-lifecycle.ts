@@ -1,4 +1,5 @@
 import { connectSocket } from './irc-connect.js';
+import { IrcHistorySession } from './irc-history-session.js';
 import { createLoginSaslState, resolveDeferredNickservAutoJoinTarget } from './irc-auth.js';
 import {
   clearConnectDeadlineTimer,
@@ -81,6 +82,9 @@ export const handleSocketClosed = (
 
 export const markRegistered = (connection: IrcLifecycleContext, serverName: string | null, nick: string | null) => {
   applyRegisteredTransition(connection, serverName, nick);
+  if (connection.handlers.history && !connection.history.session) {
+    connection.history.session = new IrcHistorySession(connection, connection.handlers.history);
+  }
   startIrcHeartbeat(connection);
   discardPendingNickReplyContexts(connection);
   emitState(connection);

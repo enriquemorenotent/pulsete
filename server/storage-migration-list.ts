@@ -4,6 +4,7 @@ import { repairSelfQueryPeerIdentities } from './storage-query-peer-repair.js';
 import { migrateQueryRouting } from './storage-query-routing-migration.js';
 import { migrateUnreadMessages } from './storage-unread-migration.js';
 import { inboxSchemaVersion, migrateInbox } from './storage-inbox-migration.js';
+import { historyPositionSchema, historyPositionVersion } from './storage-history-recovery.js';
 import { ensureNordVpnStorage } from './storage-nordvpn.js';
 import { accountImagesSchemaSql } from './storage-account-images.js';
 import { ensureWatchlistActivityStorage } from './storage-watchlist-activity.js';
@@ -235,4 +236,5 @@ export const storageMigrations: readonly StorageMigration[] = [
   } },
   { version: recoveredDraftsSchemaVersion, apply: db => db.exec(recoveredDraftsSchemaSql) },
   { version: inboxSchemaVersion, apply: migrateInbox },
+  { version: historyPositionVersion, apply: db => db.exec(historyPositionSchema) },
 ];

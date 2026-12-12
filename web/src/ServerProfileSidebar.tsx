@@ -1,4 +1,5 @@
 import type { IrcServerRules } from '../../shared/irc-server-rules.js';
+import type { HistoryRecovery } from '../../shared/protocol-chat.js';
 import type { ReactNode } from 'react';
 import { ChevronDown } from 'lucide-react';
 import { Badge, type BadgeProps } from '@/components/ui/badge.js';
@@ -60,7 +61,8 @@ export function ServerProfileSidebar(props: {
         )}
       />
       <ConnectionAccordion accordion={accordion} network={network} runtime={props.runtime} />
-      <HistoryAccordion accordion={accordion} capabilities={props.runtime?.capabilities} rules={props.runtime?.serverRules} />
+      <HistoryAccordion accordion={accordion} capabilities={props.runtime?.capabilities} rules={props.runtime?.serverRules}
+        recovery={props.runtime?.historyRecovery} />
       <ServerCapabilityInspector accordion={accordion} capabilities={props.runtime?.capabilities} />
       <NotesAccordion accordion={accordion} network={network} onSaveNotes={props.onSaveNotes} />
     </InspectorPanel>
@@ -103,6 +105,7 @@ function ConnectionAccordion(props: {
 }
 
 function HistoryAccordion(props: {
+  recovery?: HistoryRecovery;
   rules?: IrcServerRules;
   accordion: ServerSidebarAccordionController;
   capabilities?: NetworkRuntimeCapabilities | null;
@@ -115,6 +118,9 @@ function HistoryAccordion(props: {
       title="History details"
     >
       <dl className="space-y-1.5">
+        {props.recovery && <MetadataRow label="Catch-up" value={
+          { recovering: 'Checking…', partial: 'History may be incomplete', unsupported: 'Unavailable' }[props.recovery]
+        } />}
         <MetadataRow label="Backfill" value={summary.backfill} />
         <MetadataRow label="Page size" value={summary.pageSize} />
         <MetadataRow label="End marker" value={summary.endMarker} />

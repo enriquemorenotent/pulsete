@@ -87,6 +87,25 @@ export const createRuntimeServices = (store: RuntimeStore, pickDccFile?: PickDcc
   });
   const connectionManager = new RuntimeConnectionManager({
     conversations: store.conversations,
+    history: {
+      plan: id => store.conversations.historyPlan(id),
+      checkpoint: (id, position) => store.conversations.checkpointHistory(id, position),
+      append(page) {
+        const changes = store.conversations.appendHistoryPage(page);
+        const events: ServerMessage[] = [];
+        for (const { buffer, messages, open } of changes) {
+          if (open) {
+            for (const message of messages) events.push({ type: 'message.append', message });
+          }
+          events.push({ type: 'buffer.upsert', buffer, onlyIfOpen: !open });
+        }
+        if (events.length) publish(events);
+        if (changes.some(change => change.open && change.buffer.kind === 'query')) {
+          connectionManager.syncPresenceTracking(page.networkId);
+        }
+        return changes.flatMap(change => change.messages);
+      },
+    },
     eventRouter,
     friends: store.friends,
     networks: store.networks,

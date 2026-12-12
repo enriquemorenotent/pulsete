@@ -23,6 +23,7 @@ const toActions = (message: ServerMessage): Action[] => {
     case 'network.state':
       return [{
         type: 'network-state',
+        ...(message.historyRecovery ? { historyRecovery: message.historyRecovery } : {}),
         networkId: message.networkId,
         phase: message.phase,
         serverName: message.serverName,

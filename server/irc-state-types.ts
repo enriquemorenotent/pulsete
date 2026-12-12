@@ -1,4 +1,6 @@
 import type { IrcServerSupport } from '../shared/irc-server-rules.js';
+import type { HistoryRecovery } from '../shared/protocol-chat.js';
+import type { IrcHistorySession } from './irc-history-session.js';
 import type { OutgoingAction, OutgoingActions } from './irc-outgoing-actions.js';
 import type net from 'node:net';
 import type tls from 'node:tls';
@@ -44,6 +46,7 @@ export type IrcCapabilityState = {
 };
 
 export type IrcHistoryState = {
+  session?: IrcHistorySession;
   batchTargetById: Map<string, string>;
   pendingTargets: Set<string>;
 };
@@ -56,6 +59,7 @@ export type IrcHeartbeatState = {
 };
 
 export type IrcLifecycleState = {
+  historyRecovery?: HistoryRecovery;
   serverSupport: IrcServerSupport;
   stopAccountMedia?: () => void;
   stopVpnTunnel?: () => void;

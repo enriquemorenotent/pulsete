@@ -155,6 +155,22 @@ without reconnecting. Use the check mark to mark just one message as read.
 Pin a message in a channel or private chat to keep it under **Saved** after
 reading. Pins are local and follow the lifetime of the original message.
 
+### Catching up after a disconnect
+
+On networks with [IRCv3 chat history](https://ircv3.net/specs/extensions/chathistory),
+Pulsete checks rejoined channels and open private chats for messages you missed.
+If the server can list recent conversations, Pulsete also checks for new private
+chats. Recent history shown when you first join a channel stays read.
+
+Missed private messages, mentions and keyword matches appear in **Inbox**
+without triggering desktop alerts. Mutes still apply. Reconnecting again keeps
+messages you already read marked as read.
+
+The inbox shows which networks are still loading, which have no offline history
+and where messages may be missing. Pulsete can only recover messages the server
+keeps and allows you to see. If the connection drops during catch-up, Pulsete
+tries again the next time it connects.
+
 ## Persistence Rules
 
 SQLite is the source of truth for saved networks, workspace state, buffers,

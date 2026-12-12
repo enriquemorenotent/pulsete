@@ -24,6 +24,10 @@ export class IrcServerSupport {
 
   reset() { this.received = false; this.tokens.clear(); this.rules = structuredClone(defaultIrcServerRules); }
 
+  get historyReferences() {
+    return this.tokens.get('MSGREFTYPES')?.split(',') ?? ['msgid', 'timestamp'];
+  }
+
   update(params: readonly string[]) {
     const first = !this.received;
     this.received = true;

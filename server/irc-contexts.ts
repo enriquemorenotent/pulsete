@@ -17,7 +17,7 @@ export type IrcChannelListContext = IrcEventContext & IrcConnectionPick<
 >;
 
 export type IrcChannelStateContext = IrcEventContext & IrcConnectionPick<
-  'channels' | 'replyTracker' | 'lifecycle',
+  'channels' | 'replyTracker' | 'lifecycle' | 'history',
   'prunePendingReplyContexts'
 >;
 

@@ -18,6 +18,7 @@ import type { MessageInput, RuntimeNetworkProfile } from './storage-types.js';
 
 import type { DccOffer } from './dcc-protocol.js';
 import type { NetworkUserIdentity } from '../shared/user-identity.js';
+import type { HistoryPersistence } from './history-recovery.js';
 
 export type RuntimeEvent =
   | { type: 'dcc-offer'; networkId: string; nick: string; identity: NetworkUserIdentity | null; offer: DccOffer }
@@ -27,6 +28,7 @@ export type RuntimeEvent =
       type: 'state';
       networkId: string;
       phase: NetworkRuntimeState['phase'];
+      historyRecovery?: NetworkRuntimeState['historyRecovery'];
       serverName: string | null;
       vpnServer?: string;
       nick: string;
@@ -78,6 +80,7 @@ export type RuntimeEvent =
 
 export type Handlers = {
   onEvent: (event: RuntimeEvent) => void;
+  history?: HistoryPersistence;
 };
 
 export type IrcConnectionData = {

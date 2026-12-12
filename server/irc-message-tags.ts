@@ -32,6 +32,13 @@ export const parseServerTimeTag = (tags: IrcMessageTags) => {
   return Number.isFinite(timestamp) ? timestamp : null;
 };
 
+export const resolveTaggedMessageId = (networkId: string, msgid: string | null | undefined) => {
+  const value = msgid?.trim();
+  return value ? `ircv3:${networkId}:${value}` : undefined;
+};
+
+export const isTaggedMessageId = (id: string) => id.startsWith('ircv3:');
+
 const escapeTagValue = (value: string) =>
   value
     .replace(/\\/g, '\\\\')

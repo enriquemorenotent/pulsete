@@ -6,17 +6,26 @@ import { listMutedNicks } from './storage-muted-nicks.js';
 import { getNetwork } from './storage-networks.js';
 import type { BufferState } from '../shared/protocol-chat.js';
 
-export type MessageAttention = { currentNick?: string | null; altNicks?: readonly string[]; messageMuted?: boolean };
+export type MessageAttention = {
+  currentNick?: string | null;
+  altNicks?: readonly string[];
+  messageMuted?: boolean;
+  missed?: boolean;
+};
 
 export const recordUnreadMessage = (db: SqliteDb, message: MessageInput, bufferId: string, attention?: MessageAttention) => {
-  if (!shouldIncrementUnread(message) || (message.delivery && message.delivery !== 'live')) return false;
+  // Only a verified reconnect gap may opt into unread counts. Keep delivery
+  // historical on the stored and broadcast message, including for notifications.
+  const missed = attention?.missed && message.historical && !message.importBatchId;
+  const activity = missed ? { ...message, historical: false } : message;
+  if (!shouldIncrementUnread(activity) || (!missed && message.delivery && message.delivery !== 'live')) return false;
   const buffer = db.prepare('SELECT kind FROM buffers WHERE id = ?').get(bufferId) as Pick<BufferState, 'kind'>;
   const network = getNetwork(db, message.networkId);
   const muted = attention?.messageMuted ?? isUserMuted(
     listMutedNicks(db, message.networkId), resolveMutedTarget(message.networkId, message.nick, message.senderIdentity),
   );
   const priority = shouldIncrementPriorityUnread({
-    buffer, message,
+    buffer, message: activity,
     currentNick: attention?.currentNick ?? network?.nick,
     altNicks: attention?.altNicks ?? network?.altNicks,
   });

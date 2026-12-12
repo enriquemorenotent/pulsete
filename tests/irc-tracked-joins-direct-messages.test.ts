@@ -58,7 +58,7 @@ test('irc connection keeps tracked joins live before the nicklist arrives', () =
   );
 });
 
-test('irc connection sends direct private messages to nick targets', async () => {
+test('irc connection sends direct private messages to nick targets', async t => {
   const received: string[] = [];
 
   const server = net.createServer((socket) => {
@@ -125,15 +125,17 @@ test('irc connection sends direct private messages to nick targets', async () =>
     }
   );
 
+  t.after(() => {
+    connection.disconnect();
+    server.close();
+  });
   connection.connect();
-  await waitFor(() => received.some((line) => line.startsWith('USER ')));
-  await waitFor(() => received.some((line) => line.startsWith('NICK ')));
+  await waitFor(() => connection.state.phase === 'connected');
+  assert.ok(received.some((line) => line.startsWith('USER ')));
+  assert.ok(received.some((line) => line.startsWith('NICK ')));
 
   connection.say('sofia', 'hello in private');
 
   await waitFor(() => received.includes('PRIVMSG sofia :hello in private'));
-
-  connection.disconnect();
-  server.close();
 });
 

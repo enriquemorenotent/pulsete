@@ -40,6 +40,13 @@ test('backup import rejects a missing inbox index before replacing the workspace
   await assertRejectedImportPreservesRuntime(context, backup, 400);
 });
 
+test('backup import rejects missing history positions before replacing the workspace', async t => {
+  const context = await createBackupServer();
+  t.after(() => context.close());
+  const backup = createDamagedBackup(context, db => db.exec('DROP TABLE history_positions'));
+  await assertRejectedImportPreservesRuntime(context, backup, 400);
+});
+
 test('backup import rejects invalid relational data before replacement', async () => {
   const context = await createBackupServer();
   try {

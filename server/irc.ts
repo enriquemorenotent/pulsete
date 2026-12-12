@@ -56,6 +56,7 @@ export class IrcConnection implements IrcConnectionState {
         : 'offline';
     return {
       phase,
+      ...(this.lifecycle.historyRecovery ? { historyRecovery: this.lifecycle.historyRecovery } : {}),
       serverName: this.lifecycle.serverName,
       ...(this.lifecycle.vpnServer ? { vpnServer: this.lifecycle.vpnServer } : {}),
       nick: this.lifecycle.currentNick,

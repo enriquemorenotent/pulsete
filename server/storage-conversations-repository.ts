@@ -54,6 +54,8 @@ import type { BufferInput, ChannelInput, MessageInput, MessageSearchFilters } fr
 import type { NetworkUserIdentity } from '../shared/user-identity.js';
 import { listPinnedMessages, setMessagePinned } from './storage-message-pins.js';
 import { countInboxUnread, listInbox } from './storage-inbox.js';
+import { appendHistoryPage, readHistoryPlan, saveHistoryPosition } from './storage-history-recovery.js';
+import type { HistoryPage, HistoryPosition } from './history-recovery.js';
 import type { InboxQuery } from '../shared/protocol-inbox.js';
 
 export class StorageConversationsRepository {
@@ -211,6 +213,18 @@ export class StorageConversationsRepository {
 
   countInboxUnread() {
     return countInboxUnread(this.db);
+  }
+
+  historyPlan(networkId: string) {
+    return readHistoryPlan(this.db, networkId);
+  }
+
+  checkpointHistory(networkId: string, position: HistoryPosition) {
+    saveHistoryPosition(this.db, networkId, position);
+  }
+
+  appendHistoryPage(page: HistoryPage) {
+    return appendHistoryPage(this.db, page);
   }
 
   listPinnedMessages(bufferId: string) {

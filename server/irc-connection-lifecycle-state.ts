@@ -22,6 +22,8 @@ export type IrcProfileUpdateStrategy =
   | 'none';
 
 export const resetRuntimeSessionState = (connection: IrcLifecycleContext) => {
+  connection.history.session?.close();
+  connection.history.session = undefined;
   connection.lifecycle.buffer = '';
   connection.lifecycle.sasl = createIdleSaslState();
   connection.lifecycle.capabilities.offered.clear();

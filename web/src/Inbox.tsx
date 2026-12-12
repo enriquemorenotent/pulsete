@@ -8,6 +8,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs.j
 import { useAppSelector, useAppStore } from './app-store.js';
 import { InboxKeywords } from './InboxKeywords.js';
 import { InboxRow } from './InboxRow.js';
+import { InboxRecoveryStatus } from './InboxRecoveryStatus.js';
 import type { AppActions } from './useAppActions.js';
 import { useInbox } from './useInbox.js';
 
@@ -116,6 +117,7 @@ export function Inbox({ open, onOpenChange, actions, onOpenArchive }: {
               );
             })}
           </TabsList>
+          {filter !== 'saved' && <InboxRecoveryStatus />}
           {managing && <InboxKeywords keywords={keywords} updatePreferences={actions.updatePreferences} />}
           {error && (
             <div role="alert" className="flex items-center justify-between gap-3 border-b border-border bg-rose-400/5 px-6 py-2 text-xs text-rose-200">

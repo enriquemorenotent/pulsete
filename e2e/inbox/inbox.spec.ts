@@ -1,6 +1,7 @@
 import { expect, test as base, type Page } from '@playwright/test';
 import { createHttpRuntimeContext } from '../../tests/helpers/http-runtime-test-helpers.js';
 import { createNetworkInput } from '../../tests/helpers/http-server-helpers.js';
+import { batch, historyIrcServer, replay, stamp } from '../../tests/helpers/history-irc-server.js';
 
 type Runtime = Awaited<ReturnType<typeof createHttpRuntimeContext>>;
 
@@ -33,9 +34,48 @@ const test = base.extend<{ app: Runtime }>({
     } finally {
       await page.unrouteAll({ behavior: 'wait' });
       await page.close();
+      runtime.gateway.close();
       await app.close();
     }
   },
+});
+
+test('a reconnect restores a private message and reports an incomplete channel history', async ({ app, page }) => {
+  const server = await historyIrcServer((request, send) => {
+    if (request.startsWith('CHATHISTORY TARGETS ')) {
+      send('@draft/chathistory-end :irc.example BATCH +targets draft/chathistory-targets',
+        '@batch=targets :irc.example CHATHISTORY TARGETS jane ' + stamp(73), ':irc.example BATCH -targets');
+    }
+    if (request.includes('LATEST jane')) send(...batch('jane', replay(73, 'private', 'jane', 'tester', 'Hello from yesterday')));
+    // Hold the channel reply until the browser has seen the progress message.
+  });
+  try {
+    const network = app.storage.networks.upsert(createNetworkInput({ name: 'Alpha', host: '127.0.0.1', port: server.port, workspaceOpen: true }));
+    const networkId = network.id;
+    const chat = app.storage.conversations;
+    chat.upsertChannel({ id: 'help', networkId, name: '#help', topic: 'Testing', users: [] });
+    chat.appendMessage({ id: 'before', networkId, target: '#help', nick: 'tester',
+      kind: 'line', self: true, ts: Date.parse(stamp(5)), body: 'Earlier message' });
+    chat.checkpointHistory(networkId, { through: Date.parse(stamp(10)), nick: 'tester' });
+    app.storage.preferences.update({ inboxKeywords: ['deadline'] });
+    const { dialog, row, toolbar, tab } = await open(page);
+    app.runtime.sessions.connect(networkId);
+    const status = dialog.getByRole('status', { name: 'Offline history' });
+    await expect(status).toContainText('Checking for missed messages on Alpha');
+    await expect.poll(() => server.received.includes('CHATHISTORY LATEST #help * 3')).toBe(true);
+    server.send(...batch('#help', replay(55, 'partial', 'ben', '#help', 'The deadline is next week.')));
+    await expect(status).toContainText('may be missing on Alpha');
+    await expect(row('Hello from yesterday')).toHaveCount(1);
+    await expect(row('The deadline').locator('mark')).toHaveText('deadline');
+    await expect(dialog).toContainText('2 unread');
+    await tab('Saved').click();
+    await expect(status).toHaveCount(0);
+    await tab('Private').click();
+    await row('Hello from yesterday').getByRole('button').first().click();
+    await expect(page.locator('[data-message-id="ircv3:' + networkId + ':private"]')).toBeInViewport();
+    await expect(toolbar).toContainText('1');
+    app.runtime.sessions.disconnect(networkId);
+  } finally { await server.close(); }
 });
 
 function seed({ storage }: Runtime) {

@@ -26,27 +26,38 @@ import { formatServerNumeric, getServerNumericStatusKind } from './irc-server-lo
 import { formatStandardReply, getStandardReplyStatusKind, isStandardReplyCommand } from './irc-standard-replies.js';
 import { nickFromPrefix, parseLine } from './irc-parser.js';
 import type { IrcConnectionState } from './irc-types.js';
+import { parseServerTimeTag, type IrcMessageTags } from './irc-message-tags.js';
 
 const channelJoinFailureCommands = new Set(['403', '405', '437', '471', '472', '473', '474', '475', '476', '477']);
 
 export const handleIrcLine = (connection: IrcConnectionState, line: string) => {
-  const { tags, prefix, command, params } = parseLine(line);
+  const parsed = parseLine(line);
+  const { tags, prefix, command, params } = parsed;
+  const history = connection.history.session;
+  const historical = isChatHistoryBatchMessage(connection, tags.batch);
+  if (tags.batch && history?.collect(parsed)) return;
+  if (historical && command !== 'PRIVMSG' && command !== 'NOTICE') return;
+  if (!historical && command !== 'BATCH' && command !== 'CHATHISTORY') history?.activity(parseServerTimeTag(tags));
   const nick = nickFromPrefix(prefix);
   const replyLabel = resolveReplyLabel(connection, tags);
   if (command === 'PING') {
     connection.sendRaw(formatPingReply(line, params));
     return;
   }
-  if (command === 'BATCH' && handleBatchCommand(connection, params, tags.label ?? null)) {
+  if (command === 'BATCH' && handleBatchCommand(connection, params, tags)) {
     return;
   }
+  if (history?.rejected(command, params)) return;
+  if (command === '376' || command === '422') history?.discover();
   if (command === 'ACK' && replyLabel) {
     connection.consumeReplyContext(command, params, nick, undefined, replyLabel);
     return;
   }
   if (handleRegistrationLine(connection, command, params, nick)) {
+    if (command === '001') connection.history.session?.activity(parseServerTimeTag(tags));
     return;
   }
+  if (command === '900') history?.discover();
   const sourceIsUser = !!prefix?.includes('!');
   const isIsonUnsupported = command === '421' && (params[1] ?? '').toUpperCase() === 'ISON';
   const isonReplyContext = command === '303' || isIsonUnsupported
@@ -87,7 +98,7 @@ export const handleIrcLine = (connection: IrcConnectionState, line: string) => {
     handlePart(connection, params, nick);
   } else if (command === 'KICK') {
     handleKick(connection, params, nick);
-  } else if (command === 'QUIT' && !isChatHistoryBatchMessage(connection, tags.batch)) {
+  } else if (command === 'QUIT') {
     handleQuit(connection, params, nick);
   } else if (command === 'NICK') {
     handleNick(connection, params, nick);
@@ -223,7 +234,7 @@ const handleStandardReply = (
 const handleBatchCommand = (
   connection: IrcConnectionState,
   params: string[],
-  label: string | null,
+  tags: IrcMessageTags,
 ) => {
   const token = params[0] ?? '';
   if (!token) {
@@ -236,6 +247,9 @@ const handleBatchCommand = (
     return false;
   }
   if (isStart) {
+    const label = tags.label;
+    connection.history.session?.startBatch(batchId, params[1] ?? '', params[2],
+      Object.hasOwn(tags, 'draft/chathistory-end') || Object.hasOwn(tags, 'chathistory-end'));
     if ((params[1] ?? '') === 'chathistory' && params[2]) {
       recordChatHistoryBatchStart(connection, batchId, params[2]);
     }
@@ -246,6 +260,7 @@ const handleBatchCommand = (
   }
   if (isEnd) {
     recordChatHistoryBatchEnd(connection, batchId);
+    connection.history.session?.endBatch(batchId);
     connection.lifecycle.capabilities.batchLabelById.delete(batchId);
     return true;
   }

@@ -10,6 +10,7 @@ import {
   channelUserSchema,
   chatMessageSchema,
   friendSchema,
+  historyRecoverySchema,
   mutedNickSchema,
   networkRuntimeCapabilitiesSchema,
   networkRuntimePhaseSchema,
@@ -83,6 +84,7 @@ export const serverMessageSchema = z.discriminatedUnion('type', [
   baseServerSchema.extend({ type: z.literal('dcc.updated'), dcc: dccStateSchema }),
   baseServerSchema.extend({
     type: z.literal('network.state'),
+    historyRecovery: historyRecoverySchema.optional(),
     networkId: z.string(),
     phase: networkRuntimePhaseSchema,
     serverName: z.string().nullable(),

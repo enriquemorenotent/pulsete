@@ -208,8 +208,12 @@ export const emptyNetworkRuntimeCapabilities = (): NetworkRuntimeCapabilities =>
   pending: [],
 });
 
+export const historyRecoverySchema = z.enum(['recovering', 'partial', 'unsupported']);
+export type HistoryRecovery = z.infer<typeof historyRecoverySchema>;
+
 export const networkRuntimeStateSchema = z.object({
   phase: networkRuntimePhaseSchema,
+  historyRecovery: historyRecoverySchema.optional(),
   serverName: z.string().nullable(),
   vpnServer: z.string().optional(),
   nick: z.string(),

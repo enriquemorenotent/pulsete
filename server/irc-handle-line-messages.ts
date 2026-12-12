@@ -3,7 +3,7 @@ import { parseDccOffer } from './dcc-protocol.js';
 import { handleNickservAutoJoinMessage } from './irc-auth.js';
 import { isChatHistoryBatchMessage } from './irc-history.js';
 import { isServiceNick } from './irc-services.js';
-import { parseServerTimeTag, type IrcMessageTags } from './irc-message-tags.js';
+import { parseServerTimeTag, resolveTaggedMessageId, type IrcMessageTags } from './irc-message-tags.js';
 import { isChannelTarget, parsePrefixIdentity, stripCtcp } from './irc-parser.js';
 import { createMessage, isSelfNick } from './irc-handle-line-helpers.js';
 import type { IrcMessageEventContext } from './irc-contexts.js';
@@ -20,7 +20,8 @@ export const handleTextMessage = (
   tags: IrcMessageTags,
   replyLabel: string | null,
 ) => {
-  if (replyLabel && isSelfNick(connection, nick)) {
+  const historical = isChatHistoryBatchMessage(connection, tags.batch);
+  if (!historical && replyLabel && isSelfNick(connection, nick)) {
     connection.consumeReplyContext(command, params, nick, params[0], replyLabel);
   }
   if (command === 'TAGMSG') {
@@ -39,7 +40,7 @@ export const handleTextMessage = (
   const isDirectUserNotice =
     isDirectTarget && command === 'NOTICE' && sourceIsUser && !!nick && !isDirectServiceMessage;
   const directNoticeReplyContext =
-    isDirectTarget && command === 'NOTICE' && sourceIsUser && !!nick
+    !historical && isDirectTarget && command === 'NOTICE' && sourceIsUser && !!nick
       ? connection.consumeReplyContext(command, params, nick, rawTarget, replyLabel)
       : null;
   const replyTarget =
@@ -75,7 +76,6 @@ export const handleTextMessage = (
   const ircCloudAvatarId = isDirectTarget && !isSelfNick(connection, nick)
     ? resolveIrcCloudAvatarId(prefixIdentity)
     : null;
-  const historical = isChatHistoryBatchMessage(connection, tags.batch);
   if (isDirectCtcp && /^DCC +SEND(?: |$)/i.test(ctcp)) {
     const offer = parseDccOffer(ctcp);
     if (offer && command === 'PRIVMSG' && !historical && sourceIsUser && nick && !isSelfNick(connection, nick)) {
@@ -83,7 +83,8 @@ export const handleTextMessage = (
     }
     return;
   }
-  emitMessage(connection, createMessage(connection, {
+  const serverTime = parseServerTimeTag(tags);
+  const message = createMessage(connection, {
     id: resolveTaggedMessageId(connection.profile.id, tags.msgid),
     target,
     nick,
@@ -93,14 +94,11 @@ export const handleTextMessage = (
     kind: command === 'NOTICE' ? 'notice' : isAction ? 'action' : 'line',
     self: isSelfNick(connection, nick),
     historical,
-    ts: parseServerTimeTag(tags) ?? undefined,
-  }));
-  if (prefix) {
-    handleNickservAutoJoinMessage(connection, rawTarget, nick, payload);
+    ts: serverTime ?? undefined,
+  });
+  if (!historical && !tags.msgid && serverTime !== null && connection.history.session?.consumeReplay(message)) return;
+  emitMessage(connection, message);
+  if (!historical && prefix && handleNickservAutoJoinMessage(connection, rawTarget, nick, payload)) {
+    connection.history.session?.discover();
   }
-};
-
-const resolveTaggedMessageId = (networkId: string, msgid: string | null | undefined) => {
-  const normalizedMsgid = msgid?.trim();
-  return normalizedMsgid ? `ircv3:${networkId}:${normalizedMsgid}` : undefined;
 };
