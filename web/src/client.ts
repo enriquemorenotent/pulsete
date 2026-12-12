@@ -5,6 +5,7 @@ import type { ServerMessage } from '../../shared/protocol-messages.js';
 import type {
   BufferHistorySearchPayload,
   BufferState,
+  ReadReceipt,
   ChatMessage,
   FriendState,
   LogHistorySearchFilters,
@@ -72,10 +73,10 @@ export const api = {
     method: 'POST',
     body: JSON.stringify(payload),
   }),
-  saveDraft: (bufferId: string, body: string) =>
+  saveDraft: (bufferId: string, body: string, signal?: AbortSignal) =>
     apiRequest<{ draft: BufferDraft | null; messages: ServerMessage[] }>(
       `/api/buffers/${encodeURIComponent(bufferId)}/draft`,
-      { method: 'PUT', body: JSON.stringify({ body }) },
+      { method: 'PUT', body: JSON.stringify({ body }), signal },
     ),
   saveAvatarOverride: (payload: {
     networkId: string;
@@ -100,10 +101,10 @@ export const api = {
         body: JSON.stringify(payload),
       },
     ),
-  updateNetwork: (networkId: string, patch: Partial<Omit<NetworkProfile, 'id' | 'hasPassword'>>) =>
+  updateNetwork: (networkId: string, patch: Partial<Omit<NetworkProfile, 'id' | 'hasPassword'>>, signal?: AbortSignal) =>
     apiRequest<{ messages: ServerMessage[]; network: NetworkProfile; serverBuffer: BufferState | null }>(
       `/api/networks/${encodeURIComponent(networkId)}`,
-      { method: 'PATCH', body: JSON.stringify(patch) },
+      { method: 'PATCH', body: JSON.stringify(patch), signal },
     ),
   deleteNetwork: (networkId: string) =>
     apiRequest<{ deletedNetworkIds: string[]; messages: ServerMessage[]; ok: boolean }>(`/api/networks/${networkId}`, {
@@ -239,16 +240,17 @@ export const api = {
         body: '{}',
       },
     ),
-  markBufferRead: (bufferId: string, init?: Pick<RequestInit, 'signal'>) =>
+  markBufferRead: (bufferId: string, init?: Pick<RequestInit, 'signal'>, expected?: ReadReceipt) =>
     apiRequest<{ buffer: BufferState; messages: ServerMessage[] }>(`/api/buffers/${bufferId}/read`, {
       method: 'POST',
-      body: '{}',
+      body: JSON.stringify({ expected }),
       signal: init?.signal,
     }),
-  saveBufferNotes: (bufferId: string, notes: string) =>
+  saveBufferNotes: (bufferId: string, notes: string, signal?: AbortSignal) =>
     apiRequest<{ buffer: BufferState; messages: ServerMessage[] }>(`/api/buffers/${bufferId}/notes`, {
       method: 'PUT',
       body: JSON.stringify({ notes }),
+      signal,
     }),
   addFriend: (nick: string) =>
     apiRequest<{ friend: FriendState; messages: ServerMessage[] }>('/api/friends', {

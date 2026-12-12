@@ -296,16 +296,7 @@ test('clearBufferHistory deletes PM history and applies returned server messages
       { url: '/api/buffers/query-1/history', method: 'DELETE', body: '{}' },
     ]);
     assert.deepEqual(appliedMessages, returnedMessages);
-    assert.deepEqual(dispatchedActions, [
-      {
-        type: 'replace-message-window',
-        bufferId: queryBuffer.id,
-        messages: [],
-        hasOlder: false,
-        hasNewer: false,
-      },
-      { type: 'set-pinned-messages', bufferId: queryBuffer.id, messages: [] },
-    ]);
+    assert.deepEqual(dispatchedActions, [], 'only the ordered server event may clear history');
     assert.deepEqual(banners, [
       { kind: 'notice', message: 'Private-message history deleted' },
     ]);

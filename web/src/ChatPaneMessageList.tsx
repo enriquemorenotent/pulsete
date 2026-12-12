@@ -39,6 +39,7 @@ type ChatPaneMessageListProps = {
   mode: MessageDisplayMode;
   listKind: 'chat' | 'server';
   canLoadOlderHistory?: boolean;
+  readMarkerRef?: React.RefCallback<HTMLSpanElement>;
   initialHistoryPending?: boolean;
   loadingOlderHistory?: boolean;
   onOpenChannel: (channel: string) => void;
@@ -211,6 +212,7 @@ export const ChatPaneMessageList = memo(function ChatPaneMessageList(
       focusRequestId={activeFocusRequest?.requestId ?? 0}
       focusRowIndex={focusedMessageLocation?.rowIndex ?? null}
       jumpToLatestRequestId={props.jumpToLatestRequestId ?? 0}
+      readMarkerRef={props.readMarkerRef}
       initialHistoryPending={props.initialHistoryPending}
       initialScrollTarget={initialScrollTarget}
       inlineImageRendering={props.inlineImageRendering}

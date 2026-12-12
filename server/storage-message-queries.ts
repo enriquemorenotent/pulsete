@@ -63,11 +63,31 @@ export const listRecentMessagesForBuffer = (db: SqliteDb, networkId: string, tar
 export const listRecentMessagesForBufferIds = (
   db: SqliteDb,
   bufferIds: readonly string[],
-  limit = 200
-) =>
-  bufferIds
-    .flatMap((bufferId) => selectMessages(db, bufferId, limit))
-    .sort((left, right) => left.ts - right.ts);
+  limit = 200,
+  totalLimit = Infinity,
+) => {
+  if (!bufferIds.length || limit <= 0 || totalLimit <= 0) return [];
+  // Read only the indexed timestamps to prioritize active conversations.
+  // Full message bodies are fetched only while the client can retain them.
+  const ids = bufferIds.length * limit <= totalLimit ? bufferIds : db.prepare(`
+    SELECT ids.value AS id
+    FROM json_each(?) AS ids
+    ORDER BY (SELECT ts FROM messages WHERE bufferId = ids.value ORDER BY ts DESC LIMIT 1) DESC,
+      ids.value DESC
+    LIMIT ?
+  `).all<{ id: string }>(JSON.stringify(bufferIds), totalLimit).map(row => row.id);
+  const recent = db.prepare(`
+    SELECT ${messageColumns} ${messageJoin}
+    WHERE m.bufferId = ?
+    ORDER BY m.ts DESC, m.rowid DESC LIMIT ?
+  `);
+  const rows: MessageRow[] = [];
+  for (const id of ids) {
+    rows.push(...recent.all<MessageRow>(id, Math.min(limit, totalLimit - rows.length)).reverse());
+    if (rows.length >= totalLimit) break;
+  }
+  return hydrateMessages(db, rows.sort((a, b) => a.ts - b.ts));
+};
 
 export const listLiveTextMessagesInArrivalOrder = (db: SqliteDb, bufferId: string, limit: number) => {
   // Incoming server-time and locally recorded sends can use different clocks.

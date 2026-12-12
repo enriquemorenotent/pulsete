@@ -139,9 +139,10 @@ export const createNetworkActions = ({
     });
   };
 
-  const saveNetworkNotes = async (network: NetworkProfile, notes: string) => {
+  const saveNetworkNotes = async (network: NetworkProfile, notes: string, signal?: AbortSignal) => {
     return executeMutation({
-      request: () => api.updateNetwork(network.id, { notes }),
+      signal,
+      request: () => api.updateNetwork(network.id, { notes }, signal),
       mapResult: (result) => result.network,
       successMessage: null,
       errorMessage: 'Failed to save notes',

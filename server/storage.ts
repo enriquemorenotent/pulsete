@@ -67,8 +67,8 @@ export class Storage {
       listDrafts: () => this.drafts.list(),
       listAvatarOverrides: () => this.avatarOverrides.list(),
       listRecentMessages: (limit) => this.conversations.listRecentMessages(limit),
-      listRecentMessagesForBufferIds: (bufferIds, limit) =>
-        this.conversations.listRecentMessagesForBufferIds(bufferIds, limit),
+      listRecentMessagesForBufferIds: (bufferIds, limit, totalLimit) =>
+        this.conversations.listRecentMessagesForBufferIds(bufferIds, limit, totalLimit),
     };
   }
 

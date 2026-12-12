@@ -1,4 +1,4 @@
-import { clientMessageSchema, decodeServer, encode } from '../../shared/protocol-messages.js';
+import { clientMessageLimitBytes, clientMessageSchema, decodeServer, encode } from '../../shared/protocol-messages.js';
 import type { ClientMessage, ServerMessage } from '../../shared/protocol-messages.js';
 import { GatewaySocketClosedError } from './gateway.js';
 
@@ -122,6 +122,9 @@ export const connectSocket = ({
         throw new GatewaySocketClosedError();
       }
       const payload = encode(parsed);
+      if (new TextEncoder().encode(payload).byteLength > clientMessageLimitBytes) {
+        throw new Error('Message too long to send. Shorten it or send it in parts.');
+      }
       try {
         socket.send(payload);
       } catch (cause) {

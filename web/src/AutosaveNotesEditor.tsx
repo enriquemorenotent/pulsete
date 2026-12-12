@@ -14,7 +14,7 @@ type NotesEditorProps = {
   markdown?: boolean;
   id: string;
   notes: string;
-  onSave: (notes: string) => Promise<boolean>;
+  onSave: (notes: string, signal: AbortSignal) => Promise<boolean>;
   placeholder: string;
   scopeKey: string;
   variant?: NotesEditorVariant;
@@ -38,6 +38,7 @@ function NotesEditor(props: NotesEditorProps) {
 
   useEffect(() => {
     const unsubscribe = notesAutosave.subscribe(props.scopeKey, snapshot => {
+      if (snapshot.state === 'pending') setDraftNotes(snapshot.value);
       setAutosaveState(snapshot.state);
     });
     const flush = () => notesAutosave.flush(props.scopeKey);
@@ -61,7 +62,7 @@ function NotesEditor(props: NotesEditorProps) {
 
   const changeNotes = (value: string) => {
     setDraftNotes(value);
-    notesAutosave.enqueue(props.scopeKey, value, (_key, notes) => props.onSave(notes));
+    notesAutosave.enqueue(props.scopeKey, value, (_key, notes, signal) => props.onSave(notes, signal));
   };
 
   useEffect(() => {

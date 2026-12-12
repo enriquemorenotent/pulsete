@@ -63,6 +63,7 @@ export type AppDomainState = {
 };
 
 export type AppTransientState = {
+  historySession: number;
   selection: SelectedBuffer | null;
   lastSelectionByNetworkId: Record<string, SelectedBuffer>;
   banner: Banner;
@@ -115,7 +116,7 @@ export type Action =
   | { type: 'set-pinned-messages'; bufferId: string; messages: ChatMessage[] }
   | { type: 'append-messages'; messages: ChatMessage[] }
   | { type: 'prepend-messages'; messages: ChatMessage[] }
-  | { type: 'remove-messages'; networkId: string; target: string; messageIds: string[]; bufferId?: string }
+  | { type: 'remove-messages'; networkId: string; target: string; messageIds: string[]; bufferId?: string; cleared?: true }
   | { type: 'upsert-channel'; channel: ChannelState }
   | { type: 'remove-channel'; channelId: string; networkId: string }
   | { type: 'add-pending-channel'; pendingChannel: PendingChannelState }

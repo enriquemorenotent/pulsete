@@ -233,6 +233,13 @@ export const reduceConversationDomain = (
         ),
       };
     case 'remove-messages':
+      if (action.cleared && action.bufferId) {
+        return {
+          ...domain,
+          messages: replaceConversationMessageBucket(domain.messages, action.bufferId, []),
+          pinnedMessages: replaceConversationMessageBucket(domain.pinnedMessages, action.bufferId, []),
+        };
+      }
       return {
         ...domain,
         messages: removeConversationMessages(

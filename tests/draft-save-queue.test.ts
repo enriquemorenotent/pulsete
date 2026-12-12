@@ -1,6 +1,9 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { AutosaveQueue } from '../web/src/autosave-queue.js';
+import { createPreferenceActions } from '../web/src/app-actions-preferences.js';
+import { ApiRequestError } from '../web/src/api-request.js';
+import { api } from '../web/src/client.js';
 
 function setup() {
   const timers = new Map<number, { callback: () => void; delay: number }>();
@@ -134,4 +137,72 @@ test('resuming after effect cleanup preserves in-flight ordering and uses the cu
   await Promise.resolve();
   assert.deepEqual(next, ['new']);
   assert.deepEqual(bodies(), ['old']);
+});
+
+test('shutdown waits for edits behind an active save and for other editors', async () => {
+  const { queue, calls, tick, bodies } = setup();
+  queue.enqueue('a', 'first');
+  tick();
+  queue.enqueue('a', 'latest');
+  queue.enqueue('b', 'other');
+  let finished = false;
+  const flush = queue.flushAndWait().then(saved => { finished = true; return saved; });
+  assert.deepEqual(bodies(), ['first', 'other']);
+  calls[0]!.resolve(false);
+  calls[1]!.resolve(true);
+  await Promise.resolve();
+  assert.deepEqual(bodies(), ['first', 'other', 'latest']);
+  assert.equal(finished, false);
+  calls[2]!.resolve(true);
+  assert.equal(await flush, true);
+  assert.equal(await queue.flushAndWait(), true);
+});
+
+test('rejected content stops automatic retries and can be fixed or retried explicitly', async () => {
+  const { queue, timers, tick, bodies } = setup();
+  let attempts = 0;
+  queue.enqueue('a', 'invalid', async () => ++attempts > 1 ? true : 'rejected');
+  assert.equal(await queue.flushAndWait(), false);
+  assert.deepEqual(queue.getSnapshot('a'), { value: 'invalid', state: 'error' });
+  assert.equal(timers.size, 0);
+  tick();
+  assert.deepEqual(bodies(), []);
+  assert.equal(await queue.flushAndWait(), true);
+  assert.equal(attempts, 2);
+});
+
+test('draft requests distinguish rejected content from temporary failures and ignore retired writes', async t => {
+  const errors: string[] = [];
+  const { saveDraft } = createPreferenceActions({
+    applyServerMessages() {}, updateBanner: (_kind, message) => { errors.push(message); },
+  });
+  let status = 400;
+  t.mock.method(api, 'saveDraft', async () => { throw new ApiRequestError(String(status), status); });
+  for (status of [400, 404, 413, 422]) {
+    assert.equal(await saveDraft('alice', 'draft'), 'rejected');
+  }
+  status = 503;
+  assert.equal(await saveDraft('alice', 'draft'), false);
+  assert.equal(await saveDraft('old', 'draft', AbortSignal.abort()), 'rejected');
+  assert.deepEqual(errors, ['400', '404', '413', '422', '503']);
+});
+
+test('taking an in-flight edit cancels the writer and discards late failures even if its key is reused', async () => {
+  const { queue, calls, tick, timers, bodies } = setup();
+  let cancelled = false;
+  queue.enqueue('old', 'first', async (key, value, signal) => {
+    signal.addEventListener('abort', () => { cancelled = true; });
+    return new Promise<boolean>((resolve, reject) => calls.push({ bufferId: key, body: value, resolve, reject }));
+  });
+  tick();
+  queue.enqueue('old', 'last');
+  assert.equal(queue.take('old'), 'last');
+  assert.equal(cancelled, true);
+  queue.enqueue('old', 'unrelated');
+  calls[0]!.resolve(false);
+  tick();
+  calls[1]!.resolve(true);
+  assert.equal(await queue.flushAndWait(), true);
+  assert.deepEqual(bodies(), ['first', 'unrelated']);
+  assert.equal(timers.size, 0);
 });

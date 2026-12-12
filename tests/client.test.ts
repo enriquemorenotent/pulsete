@@ -211,6 +211,11 @@ test('invalid outgoing messages do not retire a healthy socket', () => {
     socket.readyState = FakeWebSocket.OPEN;
     assert.throws(() => handle.send({ type: 'network.connect', networkId: 123 } as unknown as Parameters<typeof handle.send>[0]),
       error => error instanceof Error && !(error instanceof GatewaySocketClosedError));
+    for (const body of ['字'.repeat(22_000), 'x'.repeat(65_536), '\u0001'.repeat(12_000)]) {
+      assert.throws(() => handle.send({
+        type: 'message.send', networkId: 'net-1', target: 'Alice', kind: 'message', body,
+      }), /too long to send/);
+    }
     assert.equal(socket.closeCalls, 0);
     handle.send({ type: 'network.connect', networkId: 'net-1' });
     assert.equal(socket.sent.length, 1);

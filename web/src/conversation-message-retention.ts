@@ -1,4 +1,4 @@
-import { historyWindowLimit, type ChatMessage } from '../../shared/protocol-chat.js';
+import { globalConversationMessageLimit, historyWindowLimit, type ChatMessage } from '../../shared/protocol-chat.js';
 
 type ConversationMessages = Record<string, ChatMessage[]>;
 
@@ -10,7 +10,7 @@ export type ConversationMessageRetentionLimits = {
 
 export const inactiveConversationMessageLimit = historyWindowLimit;
 export const selectedConversationMessageLimit = historyWindowLimit * 4;
-export const globalConversationMessageLimit = historyWindowLimit * 20;
+export { globalConversationMessageLimit };
 
 export const conversationMessageRetentionLimits: ConversationMessageRetentionLimits = {
   selected: selectedConversationMessageLimit,

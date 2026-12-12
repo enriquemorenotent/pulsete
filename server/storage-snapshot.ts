@@ -1,4 +1,4 @@
-import { historyWindowLimit } from '../shared/protocol-chat.js';
+import { globalConversationMessageLimit, historyWindowLimit } from '../shared/protocol-chat.js';
 import type { AppSnapshot } from '../shared/protocol-app.js';
 import type { StorageSnapshotSource } from './storage-types.js';
 
@@ -19,7 +19,8 @@ export const createStorageSnapshot = (store: StorageSnapshotSource): AppSnapshot
     pendingChannels: [],
     messages: store.listRecentMessagesForBufferIds(
       buffers.map((buffer) => buffer.id),
-      historyWindowLimit
+      historyWindowLimit,
+      globalConversationMessageLimit,
     ),
     networkStates: {},
     preferences: store.getPreferences(),

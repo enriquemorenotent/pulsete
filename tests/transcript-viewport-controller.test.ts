@@ -56,6 +56,17 @@ test('window replacement honors latest and message targets before an evicted anc
 });
 
 
+test('clearing a followed transcript never restores a negative last-row index', () => {
+  const controller = new TranscriptViewportController();
+  const anchor = controller.resolveWindowChange({
+    previous: { rows: ['a'], hasNewerHistory: false, jumpToLatestRequestId: 0, focusRequestId: 0 },
+    rowKeys: [], hasNewerHistory: false, jumpToLatestRequestId: 0,
+    focusRequestId: 0, focusRowIndex: null,
+    scroller: { scrollHeight: 40, clientHeight: 40, scrollTop: 0 } as HTMLElement,
+  });
+  assert.equal(anchor, null);
+});
+
 test('scrolling up cancels a pending send and all subsequent layout following', () => {
   const controller = new TranscriptViewportController();
   controller.followLatest(true);

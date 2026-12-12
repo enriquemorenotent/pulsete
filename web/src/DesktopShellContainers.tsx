@@ -166,12 +166,6 @@ export const ChatPaneContainer = memo(function ChatPaneContainer({
     && workspace.composerMode === 'normal' && !workspace.composerDisabled;
   const { documentVisible, windowFocused } = useDocumentActivityState();
 
-  useSelectedBufferReadReceipt({
-    applyServerMessages,
-    documentVisible,
-    selectedBuffer: workspace.selectedBuffer,
-    windowFocused,
-  });
   const selectedBufferHistory = useSelectedBufferHistory({
     dispatch,
     gatewayStatus,
@@ -180,6 +174,13 @@ export const ChatPaneContainer = memo(function ChatPaneContainer({
     historyLoadedByBufferId,
     selectedBuffer: workspace.selectedBuffer,
     selectedMessages,
+  });
+  const readMarkerRef = useSelectedBufferReadReceipt({
+    applyServerMessages,
+    documentVisible,
+    selectedBuffer: workspace.selectedBuffer,
+    windowFocused,
+    liveHistoryLoaded: selectedBufferHistory.liveHistoryLoaded,
   });
   const model = useDesktopChatModel({
     actions,
@@ -210,6 +211,7 @@ export const ChatPaneContainer = memo(function ChatPaneContainer({
     <AccountMediaProvider network={workspace.selectedNetwork} runtime={workspace.selectedRuntime}>
       <ChatPane
         {...model}
+        readMarkerRef={readMarkerRef}
         replySuggestion={suggestion}
         sendFile={canSendFile && directMessage && (routedConnection
           ? <DccUnavailableButton location={workspace.selectedNetwork?.nordVpnLocation} />

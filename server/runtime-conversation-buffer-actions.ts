@@ -15,6 +15,7 @@ import { assertNotSelfPrivateMessageTarget } from './runtime-self-target.js';
 import { historySearchContextAfter, historySearchContextBefore } from '../shared/protocol-chat.js';
 import type {
   BufferState,
+  ReadReceipt,
   BufferHistorySearchPayload,
   LogSourceKind,
   LogSourceListFilters,
@@ -62,8 +63,10 @@ export const closeRuntimeConversationBuffer = (options: RuntimeConversationServi
   };
 };
 
-export const markRuntimeConversationBufferRead = (options: RuntimeConversationServiceOptions, bufferId: string) => {
-  const buffer = markConversationBufferRead(options.conversations, bufferId);
+export const markRuntimeConversationBufferRead = (
+  options: RuntimeConversationServiceOptions, bufferId: string, expected?: ReadReceipt,
+) => {
+  const buffer = markConversationBufferRead(options.conversations, bufferId, expected);
   return { buffer, messages: openBufferUpdateMessages(options, buffer) };
 };
 
@@ -73,15 +76,14 @@ export const clearRuntimeConversationBufferHistory = (
 ) => {
   const { buffer, deletedMessages } = clearConversationQueryHistory(options.conversations, bufferId);
   const messages: ServerMessage[] = [
-    ...(deletedMessages.length > 0
-      ? [{
-          type: 'message.remove',
-          bufferId: buffer.id,
-          networkId: buffer.networkId,
-          target: buffer.target,
-          messageIds: deletedMessages.map((message) => message.id),
-        } satisfies ServerMessage]
-      : []),
+    {
+      type: 'message.remove',
+      cleared: true,
+      bufferId: buffer.id,
+      networkId: buffer.networkId,
+      target: buffer.target,
+      messageIds: deletedMessages.map((message) => message.id),
+    },
     ...openBufferUpdateMessages(options, buffer),
   ];
   return { buffer, messages };

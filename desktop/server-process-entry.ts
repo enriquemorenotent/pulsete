@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import type { PickDccFile } from '../shared/dcc.js';
 import { startPulseteServer, type PulseteServerHandle } from '../server/server-app.js';
+import { NewerDatabaseError } from '../server/storage-migrations.js';
 
 let server: PulseteServerHandle | null = null;
 let starting = false;
@@ -27,6 +28,10 @@ process.parentPort.on('message', async ({ data }) => {
       process.exit(0);
     }
   } catch (error) {
+    if (error instanceof NewerDatabaseError) {
+      process.parentPort.postMessage({ type: 'newer-database', message: error.message });
+      return;
+    }
     console.error('Pulsete local server failed', error);
     process.exit(1);
   }

@@ -29,6 +29,7 @@ export function ServerProfileSidebar(props: {
   onSaveNotes: (
     network: NonNullable<WorkspaceView['selectedNetwork']>,
     notes: string,
+    signal?: AbortSignal,
   ) => Promise<NetworkProfile | null>;
   accordionState?: import('./server-sidebar-accordion-state.js').ServerSidebarAccordionState;
   onSetAccordionState?: (
@@ -127,7 +128,7 @@ function HistoryAccordion(props: {
 function NotesAccordion(props: {
   accordion: ServerSidebarAccordionController;
   network: NetworkProfile;
-  onSaveNotes: (network: NetworkProfile, notes: string) => Promise<NetworkProfile | null>;
+  onSaveNotes: (network: NetworkProfile, notes: string, signal?: AbortSignal) => Promise<NetworkProfile | null>;
 }) {
   return (
     <ServerInspectorAccordionItem
@@ -140,7 +141,7 @@ function NotesAccordion(props: {
         id="server-profile-notes"
         markdown
         notes={props.network.notes ?? ''}
-        onSave={(notes) => props.onSaveNotes(props.network, notes).then(Boolean)}
+        onSave={(notes, signal) => props.onSaveNotes(props.network, notes, signal).then(Boolean)}
         placeholder="Character, aliases, plot hooks..."
         scopeKey={`network:${props.network.id}`}
         variant="compact"

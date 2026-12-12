@@ -1,6 +1,7 @@
 export type AutosaveState = 'pending' | 'saving' | 'saved' | 'error';
 export type AutosaveSnapshot = { value: string; state: AutosaveState };
-type Save = (key: string, value: string) => Promise<boolean>;
+export type SaveResult = boolean | 'rejected';
+type Save = (key: string, value: string, signal: AbortSignal) => Promise<SaveResult>;
 type Scheduler = {
   setTimeout: (callback: () => void, delayMs: number) => unknown;
   clearTimeout: (timer: unknown) => void;
@@ -8,7 +9,7 @@ type Scheduler = {
 type Job = { value: string; save: Save };
 type Entry = {
   pending?: Job;
-  saving: boolean;
+  saving?: AbortController;
   ready: boolean;
   snapshot: AutosaveSnapshot;
   timer?: unknown;
@@ -22,6 +23,7 @@ type Options = {
 /** Serializes writes per key and coalesces pending edits to the newest value. */
 export class AutosaveQueue {
   private readonly entries = new Map<string, Entry>();
+  private readonly writes = new Set<Promise<void>>();
   private readonly listeners = new Map<string, Set<(snapshot: AutosaveSnapshot) => void>>();
   private active = true;
   private readonly scheduler: Scheduler;
@@ -37,6 +39,15 @@ export class AutosaveQueue {
   resume() { this.active = true; }
   getSnapshot(key: string) { return this.entries.get(key)?.snapshot; }
 
+  take(key: string) {
+    const entry = this.entries.get(key);
+    if (!entry) return;
+    this.cancelTimer(entry);
+    this.entries.delete(key);
+    entry.saving?.abort();
+    return entry.snapshot.value;
+  }
+
   subscribe(key: string, listener: (snapshot: AutosaveSnapshot) => void) {
     const listeners = this.listeners.get(key) ?? new Set();
     listeners.add(listener);
@@ -50,12 +61,12 @@ export class AutosaveQueue {
   enqueue(key: string, value: string, save?: Save) {
     if (!this.active) return;
     const entry = this.entries.get(key) ?? {
-      saving: false, ready: false, snapshot: { value, state: 'pending' as const },
+      ready: false, snapshot: { value, state: 'pending' as const },
     };
     this.entries.set(key, entry);
     if (!save && !this.saveValue) throw new Error('Autosave requires a save callback');
     // Capture an explicit writer so changing editors cannot redirect an old save.
-    entry.pending = { value, save: save ?? ((id, text) => this.saveValue!(id, text)) };
+    entry.pending = { value, save: save ?? ((id, text, signal) => this.saveValue!(id, text, signal)) };
     this.publish(key, entry, { value, state: 'pending' });
     const delay = this.options.delayMs ?? 250;
     this.schedule(key, entry, typeof delay === 'function' ? delay(value) : delay);
@@ -66,8 +77,21 @@ export class AutosaveQueue {
       if (key !== undefined && id !== key) continue;
       this.cancelTimer(entry);
       entry.ready = true;
-      void this.save(id, entry);
+      this.start(id, entry);
     }
+  }
+
+  // Wait for in-flight writes and edits queued behind them. A failed save
+  // stays available for an explicit retry without blocking shutdown forever.
+  async flushAndWait() {
+    this.flush();
+    while (this.writes.size) {
+      await Promise.all(this.writes);
+      for (const [id, entry] of this.entries) {
+        if (entry.snapshot.state === 'pending') this.flush(id);
+      }
+    }
+    return this.entries.size === 0;
   }
 
   // Drain queued edits in order, but do not keep retrying after teardown.
@@ -89,35 +113,42 @@ export class AutosaveQueue {
   private schedule(key: string, entry: Entry, delayMs: number) {
     this.cancelTimer(entry);
     entry.ready = delayMs === 0;
-    if (entry.ready) void this.save(key, entry);
+    if (entry.ready) this.start(key, entry);
     else entry.timer = this.scheduler.setTimeout(() => {
       entry.timer = undefined;
       entry.ready = true;
-      void this.save(key, entry);
+      this.start(key, entry);
     }, delayMs);
   }
 
-  private async save(key: string, entry: Entry): Promise<void> {
+  private start(key: string, entry: Entry) {
     if (entry.saving || !entry.ready || !entry.pending) return;
-    const job = entry.pending;
+    const write = this.save(key, entry, entry.pending);
+    this.writes.add(write);
+    void write.finally(() => this.writes.delete(write));
+  }
+
+  private async save(key: string, entry: Entry, job: Job): Promise<void> {
     entry.pending = undefined;
-    entry.saving = true;
+    const controller = new AbortController();
+    entry.saving = controller;
     this.publish(key, entry, { value: job.value, state: 'saving' });
-    let saved = false;
-    try { saved = await job.save(key, job.value); } catch { /* Treat rejections as failed saves. */ }
-    entry.saving = false;
+    let result: SaveResult = false;
+    try { result = await job.save(key, job.value, controller.signal); } catch { /* Treat rejections as failed saves. */ }
+    if (this.entries.get(key) !== entry) return;
+    entry.saving = undefined;
     if (entry.pending) {
       // Only the newest edit may report completion or be retried.
-      void this.save(key, entry);
-    } else if (!saved && this.active) {
+      this.start(key, entry);
+    } else if (result !== true && this.active) {
       entry.pending = job;
       entry.ready = false;
       this.publish(key, entry, { value: job.value, state: 'error' });
       const retryDelay = this.options.retryDelayMs === undefined ? 2_000 : this.options.retryDelayMs;
-      if (retryDelay !== null) this.schedule(key, entry, retryDelay);
+      if (retryDelay !== null && result !== 'rejected') this.schedule(key, entry, retryDelay);
     } else {
       this.entries.delete(key);
-      this.publish(key, entry, { value: job.value, state: saved ? 'saved' : 'error' });
+      this.publish(key, entry, { value: job.value, state: result === true ? 'saved' : 'error' });
     }
   }
 }

@@ -31,6 +31,7 @@ type ChatTranscriptVirtuosoProps = {
   focusRequestId: number;
   focusRowIndex: number | null;
   highlightedMessageId?: string | null;
+  readMarkerRef?: React.RefCallback<HTMLSpanElement>;
   initialHistoryPending?: boolean;
   initialScrollTarget: TranscriptInitialScrollTarget;
   inlineImageRendering?: InlineImageRenderingMode;
@@ -80,6 +81,18 @@ export const resolveTranscriptVirtuosoRow = (
 export const ChatTranscriptVirtuoso = memo(function ChatTranscriptVirtuoso(
   props: ChatTranscriptVirtuosoProps,
 ) {
+  // Unmount the viewport with its measurements and pending scroll requests.
+  if (props.model.flatRows.length === 0) {
+    return (
+      <div className="chat-transcript-scrollbar h-full overflow-y-auto px-4 py-4 pt-0">
+        <TranscriptEmptyState body={props.emptyBody} />
+      </div>
+    );
+  }
+  return <TranscriptViewport {...props} />;
+});
+
+function TranscriptViewport(props: ChatTranscriptVirtuosoProps) {
   const rowKeys = useMemo(
     () => props.model.flatRows.map((row) => row.key),
     [props.model.flatRows],
@@ -133,6 +146,7 @@ export const ChatTranscriptVirtuoso = memo(function ChatTranscriptVirtuoso(
     ],
   );
   const computeItemKey = useCallback((_index: number, row: TranscriptRow) => row.key, []);
+  const lastRowKey = props.readMarkerRef ? rowKeys.at(-1) : undefined;
   const renderItemContent = useCallback(
     (_index: number, row: TranscriptRow) => {
       return (
@@ -153,10 +167,15 @@ export const ChatTranscriptVirtuoso = memo(function ChatTranscriptVirtuoso(
             onToggleMutedGroup={props.onToggleMutedGroup}
             participantHighlightMode={props.participantHighlightMode}
           />
+          {row.key === lastRowKey && (
+            <span aria-hidden className="pointer-events-none -mt-px block h-px" ref={props.readMarkerRef} />
+          )}
         </div>
       );
     },
     [
+      lastRowKey,
+      props.readMarkerRef,
       props.channelUserModesByNick,
       props.expandedMutedGroupKeys,
       props.highlightedMessageId,
@@ -172,14 +191,6 @@ export const ChatTranscriptVirtuoso = memo(function ChatTranscriptVirtuoso(
       props.participantHighlightMode,
     ],
   );
-
-  if (props.model.flatRows.length === 0) {
-    return (
-      <div className="chat-transcript-scrollbar h-full overflow-y-auto px-4 py-4 pt-0">
-        <TranscriptEmptyState body={props.emptyBody} />
-      </div>
-    );
-  }
 
   return (
     <div ref={windowAnchor.containerRef} className="relative min-h-0 flex-1" onCopy={handleTranscriptCopy}>
@@ -216,4 +227,4 @@ export const ChatTranscriptVirtuoso = memo(function ChatTranscriptVirtuoso(
       ) : null}
     </div>
   );
-});
+}

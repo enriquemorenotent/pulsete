@@ -186,7 +186,7 @@ export const createRuntimeServices = (store: RuntimeStore, pickDccFile?: PickDcc
       assistantService.clear(bufferId);
       return publishMutation(conversationsService.clearBufferHistory(bufferId));
     },
-    markBufferRead: (bufferId) => publishMutation(conversationsService.markBufferRead(bufferId)),
+    markBufferRead: (bufferId, expected) => publishMutation(conversationsService.markBufferRead(bufferId, expected)),
     saveBufferNotes: (bufferId, notes) => publishMutation(conversationsService.saveBufferNotes(bufferId, notes)),
     history: (bufferId, limit, beforeMessageId) => conversationsService.listBufferHistory(bufferId, limit, beforeMessageId),
     searchHistory: (bufferId, query, limit) => conversationsService.searchBufferHistory(bufferId, query, limit),

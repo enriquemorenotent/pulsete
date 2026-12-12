@@ -175,8 +175,8 @@ export class StorageConversationsRepository {
     return listRecentMessagesForBuffer(this.db, networkId, target, limit);
   }
 
-  listRecentMessagesForBufferIds(bufferIds: readonly string[], limit: number) {
-    return listRecentMessagesForBufferIds(this.db, bufferIds, limit);
+  listRecentMessagesForBufferIds(bufferIds: readonly string[], limit: number, totalLimit?: number) {
+    return listRecentMessagesForBufferIds(this.db, bufferIds, limit, totalLimit);
   }
 
   listLiveTextMessagesInArrivalOrder(bufferId: string, limit: number) {

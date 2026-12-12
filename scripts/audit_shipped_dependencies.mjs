@@ -100,6 +100,7 @@ function verifyNodeBundles(roots) {
     ['build/server/ai-assistant-embedding-worker.cjs.map', false],
     ['build/desktop/ai-assistant-embedding-worker.cjs.map', false],
     ['build/desktop/main.cjs.map', false],
+    ['build/desktop/preload.cjs.map', false],
     ['build/desktop/server-process-entry.cjs.map', true],
   ];
   for (const [sourceMapPath, requiresWebSocket] of bundles) {

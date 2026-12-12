@@ -31,19 +31,6 @@ export const buildConversationModel = (state: ConversationState): ConversationMo
     return index.findBufferById(selection.bufferId)?.networkId ?? null;
   };
 
-  const hasSelection = (networks: NetworkProfile[], selection: SelectedBuffer | null) => {
-    if (!selection) {
-      return false;
-    }
-    const activeNetworkIds = new Set(getWorkspaceNetworks(networks).map((network) => network.id));
-    if (selection.kind === 'pending-channel') {
-      return activeNetworkIds.has(selection.networkId)
-        && Boolean(index.findPendingChannel(selection.networkId, selection.channel));
-    }
-    const buffer = index.findBufferById(selection.bufferId);
-    return Boolean(buffer && activeNetworkIds.has(buffer.networkId));
-  };
-
   const selectDefaultBuffer = (networks: NetworkProfile[]) => {
     const network = getWorkspaceNetworks(networks)[0];
     return selectionFor(network ? index.findServerBuffer(network.id) : null);
@@ -56,10 +43,23 @@ export const buildConversationModel = (state: ConversationState): ConversationMo
     networks: NetworkProfile[],
     selection: SelectedBuffer | null,
     preferredNetworkId?: string | null
-  ) =>
-    hasSelection(networks, selection)
-      ? selection
-      : fallbackSelection(networks, preferredNetworkId ?? getSelectionNetworkId(selection));
+  ) => {
+    const networkId = getSelectionNetworkId(selection);
+    if (selection && networks.some(network => network.id === networkId && network.workspaceOpen)) {
+      if (selection.kind === 'buffer') {
+        return selection;
+      }
+      // The join may have completed while another conversation was selected.
+      const joined = index.findChannelBuffer(selection.networkId, selection.channel);
+      if (joined) {
+        return selectionFor(joined);
+      }
+      if (index.findPendingChannel(selection.networkId, selection.channel)) {
+        return selection;
+      }
+    }
+    return fallbackSelection(networks, preferredNetworkId ?? networkId);
+  };
 
   return {
     ...index,

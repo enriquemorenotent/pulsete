@@ -1,4 +1,5 @@
-import { buildConversationModel } from './conversation-model.js';
+import { selectConversation } from './app-selectors.js';
+import type { AppStoreActionEvent } from './app-store.js';
 import type { State } from './app-types.js';
 import type { SelectedBuffer } from './workspace-types.js';
 
@@ -24,19 +25,45 @@ export const targetFromState = (state: State): HistoryTarget => {
   }
   const networkId = selection.kind === 'pending-channel'
     ? selection.networkId
-    : state.domain.buffers.find(({ id }) => id === selection.bufferId)?.networkId ?? null;
+    : selectConversation(state).findBufferById(selection.bufferId)?.networkId ?? null;
   return { networkId, selection };
 };
 
-export const normalizeHistorySelection = (
-  state: State,
-  target: HistoryTarget,
-) => buildConversationModel({
-  buffers: state.domain.buffers,
-  channels: state.domain.channels,
-  pendingChannels: state.domain.pendingChannels,
-      networkStates: state.domain.networkStates,
-}).normalizeSelection(state.domain.networks, target.selection, target.networkId);
+// The browser only lets us rewrite the current entry. Resolve earlier visits
+// through explicit buffer replacements when the user returns to them.
+export const createHistorySelectionResolver = () => {
+  const replacements = new Map<string, string>();
+  const observe = ({ action, state }: AppStoreActionEvent) => {
+    if (action.type === 'remove-buffer') {
+      const replacement = action.replacementBufferId;
+      if (replacement && state.domain.buffers.some(b => b.id === replacement && b.networkId === action.networkId)) {
+        replacements.set(action.bufferId, replacement);
+        for (const [id, target] of replacements) {
+          if (target === action.bufferId) replacements.set(id, replacement);
+        }
+      }
+    } else if (action.type !== 'snapshot' && action.type !== 'remove-network') {
+      return;
+    }
+    if (!replacements.size) return;
+    const active = new Set(state.domain.buffers.map(b => b.id));
+    for (const [id, target] of replacements) {
+      if (active.has(id) || !active.has(target)) replacements.delete(id);
+    }
+  };
+  const resolve = (state: State, target: HistoryTarget) => {
+    const conversation = selectConversation(state);
+    let selection = target.selection;
+    if (selection?.kind === 'buffer') {
+      const id = replacements.get(selection.bufferId);
+      if (id && conversation.findBufferById(id)?.networkId === target.networkId) {
+        selection = { kind: 'buffer', bufferId: id };
+      }
+    }
+    return conversation.normalizeSelection(state.domain.networks, selection, target.networkId);
+  };
+  return { observe, resolve };
+};
 
 export const sameSelection = (
   left: SelectedBuffer | null,

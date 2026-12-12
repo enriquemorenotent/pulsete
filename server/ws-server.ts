@@ -1,9 +1,9 @@
 import type { IncomingMessage, Server } from 'node:http';
 import type { Duplex } from 'node:stream';
 import WebSocket, { WebSocketServer } from 'ws';
-import { decodeClient, encode } from '../shared/protocol-messages.js';
+import { clientMessageLimitBytes, decodeClient, encode } from '../shared/protocol-messages.js';
 import type { RuntimeWebSocketApi } from './runtime.js';
-import { jsonBodyLimitBytes, tryParseRequestUrl } from './http-utils.js';
+import { tryParseRequestUrl } from './http-utils.js';
 import type { ClientAuthentication } from './client-authentication.js';
 
 type WebSocketServerOptions = {
@@ -15,7 +15,7 @@ export const attachWebSocketServer = (
   context: RuntimeWebSocketApi,
   options: WebSocketServerOptions = {},
 ) => {
-  const wss = new WebSocketServer({ noServer: true, maxPayload: jsonBodyLimitBytes });
+  const wss = new WebSocketServer({ noServer: true, maxPayload: clientMessageLimitBytes });
   const handleUpgrade = (req: IncomingMessage, socket: Duplex, head: Buffer) => {
     const url = tryParseRequestUrl(req.url);
     if (!url || url.pathname !== '/ws') {

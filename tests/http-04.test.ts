@@ -58,6 +58,7 @@ test('http buffer mutation routes succeed and broadcast buffer changes', async (
     assert.equal(clearHistoryResponse.status, 200);
     assert.deepEqual(await historyRemoveMessagePromise, {
       type: 'message.remove',
+      cleared: true,
       bufferId: queryBuffer.id,
       networkId: network.id,
       target: 'helper',

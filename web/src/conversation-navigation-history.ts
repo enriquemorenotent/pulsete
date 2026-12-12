@@ -6,7 +6,7 @@ import {
 } from './app-store.js';
 import type { State } from './app-types.js';
 import {
-  normalizeHistorySelection,
+  createHistorySelectionResolver,
   readConversationHistoryEntry,
   sameSelection,
   targetFromState,
@@ -20,6 +20,12 @@ type NavigationHistory = Pick<
   History,
   'back' | 'forward' | 'pushState' | 'replaceState' | 'state'
 >;
+
+// Chromium exposes these live flags on window.navigation, including after reload.
+type NavigationAvailability = {
+  readonly canGoBack: boolean;
+  readonly canGoForward: boolean;
+};
 
 type NavigationStore = Pick<AppStoreApi, 'dispatch' | 'getState'>;
 
@@ -69,100 +75,80 @@ export const getConversationNavigationKeyDirection = (
 
 export const createConversationNavigationHistory = (input: {
   history: NavigationHistory;
+  navigation?: NavigationAvailability;
   schedule?: (callback: () => void) => void;
   store: NavigationStore;
 }) => {
   const schedule = input.schedule ?? queueMicrotask;
-  let currentIndex = 0;
-  let highestIndex = 0;
-  let initialized = false;
+  const selections = createHistorySelectionResolver();
+  let current: ConversationHistoryEntry | null = null;
   let replaying = false;
-  let restoreGeneration = 0;
-  let disposed = false;
+  let restorePending = false;
+
+  // Pulsete may start after other pages, and the browser may evict old visits.
+  const canGoBack = () => (current?.index ?? 0) > 0 && input.navigation?.canGoBack !== false;
 
   const writeCurrentSelection = (
     mode: 'push' | 'replace',
-    backTargetOverride?: HistoryTarget | null,
+    backTarget: HistoryTarget | null = current?.backTarget ?? null,
   ) => {
-    const state = input.store.getState();
-    const currentEntry = readConversationHistoryEntry(input.history.state);
     const entry: ConversationHistoryEntry = {
-      backTarget: backTargetOverride !== undefined
-        ? backTargetOverride
-        : mode === 'push'
-          ? currentEntry?.target ?? null
-          : currentEntry?.backTarget ?? null,
-      index: currentIndex,
-      target: targetFromState(state),
+      backTarget,
+      index: (current?.index ?? 0) + (mode === 'push' ? 1 : 0),
+      target: targetFromState(input.store.getState()),
       version: HISTORY_STATE_VERSION,
     };
     const nextHistoryState = withConversationHistoryEntry(input.history.state, entry);
+    const method = mode === 'push' ? 'pushState' : 'replaceState';
     try {
-      if (mode === 'push') {
-        input.history.pushState(nextHistoryState, '');
-      } else {
-        input.history.replaceState(nextHistoryState, '');
-      }
+      input.history[method](nextHistoryState, '');
+      current = entry;
     } catch {
       // Keep tab selection working if the browser rejects a history write.
     }
   };
 
-  const restore = (
-    target: HistoryTarget,
-    options: {
-      backTarget?: HistoryTarget | null;
-      writeHistory?: boolean;
-    } = {},
-  ) => {
+  const restoreSelection = (target: HistoryTarget) => {
     const state = input.store.getState();
-    if (state.domain.phase !== 'ready') {
+    const selection = selections.resolve(state, target);
+    if (sameSelection(selection, state.transient.selection)) {
       return;
     }
-    const selection = normalizeHistorySelection(state, target);
-    if (!sameSelection(selection, state.transient.selection)) {
-      replaying = true;
-      try {
-        input.store.dispatch({ type: 'select', selection });
-      } finally {
-        replaying = false;
-      }
-    }
-    if (options.writeHistory !== false) {
-      writeCurrentSelection('replace', options.backTarget);
+    replaying = true;
+    try {
+      input.store.dispatch({ type: 'select', selection });
+    } finally {
+      replaying = false;
     }
   };
 
   const initialize = (state: State) => {
-    if (initialized || state.domain.phase !== 'ready') {
+    if (current || state.domain.phase !== 'ready') {
       return;
     }
-    initialized = true;
     const entry = readConversationHistoryEntry(input.history.state);
-    if (!entry) {
-      currentIndex = 0;
-      highestIndex = 0;
+    current = entry;
+    if (!entry || sameSelection(selections.resolve(state, entry.target), state.transient.selection)) {
       writeCurrentSelection('replace');
       return;
     }
-    currentIndex = entry.index;
-    highestIndex = entry.index;
-    const selection = normalizeHistorySelection(state, entry.target);
-    if (sameSelection(selection, state.transient.selection)) {
-      writeCurrentSelection('replace');
-      return;
-    }
-    const generation = ++restoreGeneration;
+    restorePending = true;
     schedule(() => {
-      if (!disposed && generation === restoreGeneration) {
-        restore(entry.target);
+      if (restorePending) {
+        restorePending = false;
+        restoreSelection(entry.target);
+        writeCurrentSelection('replace');
       }
     });
   };
 
   const handleStoreAction = (event: AppStoreActionEvent) => {
-    if (!initialized) {
+    selections.observe(event);
+    if (!current) {
       initialize(event.state);
+      return;
+    }
+    if (replaying || event.state.domain.phase !== 'ready') {
       return;
     }
     const previousSelection = event.previousState.transient.selection;
@@ -171,33 +157,23 @@ export const createConversationNavigationHistory = (input: {
       && !event.action.replacementBufferId
       && previousSelection?.kind === 'buffer'
       && previousSelection.bufferId === event.action.bufferId
-      && currentIndex > 0
+      && canGoBack()
     ) {
-      restoreGeneration += 1;
-      const currentEntry = readConversationHistoryEntry(input.history.state);
-      if (currentEntry?.backTarget) {
-        restore(currentEntry.backTarget, { writeHistory: false });
+      restorePending = false;
+      // Avoid flashing the server log while the browser queues popstate.
+      if (current.backTarget) {
+        restoreSelection(current.backTarget);
       }
       input.history.back();
       return;
     }
-    if (
-      event.state.domain.phase !== 'ready'
-      || sameSelection(
-        previousSelection,
-        event.state.transient.selection,
-      )
-    ) {
+    if (sameSelection(previousSelection, event.state.transient.selection)) {
       return;
     }
-    if (event.action.type === 'select') {
-      if (replaying) {
-        return;
-      }
-      restoreGeneration += 1;
-      currentIndex += 1;
-      highestIndex = currentIndex;
-      writeCurrentSelection('push', targetFromState(event.previousState));
+    // User choices create visits. Server updates only reconcile the current one.
+    if (event.action.type === 'select' || event.action.type === 'switch-network') {
+      restorePending = false;
+      writeCurrentSelection('push', current.target);
       return;
     }
     writeCurrentSelection('replace');
@@ -205,34 +181,28 @@ export const createConversationNavigationHistory = (input: {
 
   const handlePopState = (historyState: unknown) => {
     const entry = readConversationHistoryEntry(historyState);
-    if (!entry) {
+    if (!current || !entry) {
       return;
     }
-    restoreGeneration += 1;
-    const departingIndex = currentIndex;
-    const departingTarget = targetFromState(input.store.getState());
-    currentIndex = entry.index;
-    highestIndex = Math.max(highestIndex, currentIndex);
-    restore(entry.target, {
-      backTarget: entry.index === departingIndex + 1
-        ? departingTarget
-        : entry.backTarget,
-    });
+    restorePending = false;
+    const backTarget = entry.index === current.index + 1 ? current.target : entry.backTarget;
+    current = entry;
+    restoreSelection(entry.target);
+    writeCurrentSelection('replace', backTarget);
   };
 
   return {
     dispose() {
-      disposed = true;
-      restoreGeneration += 1;
+      restorePending = false;
     },
     handlePopState,
     handleStoreAction,
     initialize,
     navigate(direction: ConversationNavigationDirection) {
       if (
-        !initialized
-        || (direction === 'back' && currentIndex === 0)
-        || (direction === 'forward' && currentIndex >= highestIndex)
+        !current
+        || (direction === 'back' && !canGoBack())
+        || (direction === 'forward' && input.navigation?.canGoForward === false)
       ) {
         return false;
       }
@@ -248,6 +218,7 @@ export function useConversationNavigationHistory() {
   useEffect(() => {
     const controller = createConversationNavigationHistory({
       history: window.history,
+      navigation: (window as Window & { navigation?: NavigationAvailability }).navigation,
       store,
     });
     const isMac = /Mac|iPhone|iPad|iPod/.test(

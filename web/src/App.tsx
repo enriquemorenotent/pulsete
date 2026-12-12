@@ -55,6 +55,7 @@ function App() {
         applyServerMessages: serverMessages.applyMutationMessages,
         getDraft: composer.getDraft,
         getState: store.getState,
+        subscribeActions: store.subscribeActions,
         dispatch: store.dispatch,
         socketRef: ui.socketRef,
         setDraft: (value, contextKey) =>
@@ -80,6 +81,7 @@ function App() {
         assistantStore={assistantStore}
         composer={composer}
         saveDraft={actions.saveDraft}
+        saveBufferNotes={actions.saveBufferNotes}
         ui={ui}
       />
       <AppBody

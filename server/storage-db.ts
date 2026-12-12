@@ -2,7 +2,7 @@ import { copyFileSync, existsSync, mkdirSync } from 'node:fs';
 import { basename, dirname, join, resolve } from 'node:path';
 import {
   applyStorageMigrations,
-  getStorageSchemaVersion,
+  readSupportedStorageVersion,
   currentStorageSchemaVersion,
 } from './storage-migrations.js';
 import { openSqliteDatabase, type SqliteDb } from './storage-sqlite.js';
@@ -12,14 +12,20 @@ export const createDatabase = (filePath: string, backupDirectory: string) => {
   mkdirSync(dirname(filePath), { recursive: true });
   const existedBeforeOpen = existsSync(filePath);
   const db = openSqliteDatabase(filePath);
-  applyDatabasePragmas(db);
-  const hasUserTables = databaseHasUserTables(db);
-  const version = getStorageSchemaVersion(db);
-  if (existedBeforeOpen && hasUserTables && version < currentStorageSchemaVersion) {
-    createPreMigrationBackup(db, filePath, backupDirectory, version);
+  try {
+    // Changing the journal mode itself writes to the database.
+    const version = readSupportedStorageVersion(db);
+    applyDatabasePragmas(db);
+    const existing = existedBeforeOpen && databaseHasUserTables(db);
+    if (existing && version < currentStorageSchemaVersion) {
+      createPreMigrationBackup(db, filePath, backupDirectory, version);
+    }
+    applyStorageMigrations(db, { existedBeforeOpen: existing });
+    return db;
+  } catch (error) {
+    db.close();
+    throw error;
   }
-  applyStorageMigrations(db, { existedBeforeOpen: existedBeforeOpen && hasUserTables });
-  return db;
 };
 
 const applyDatabasePragmas = (db: SqliteDb) => {

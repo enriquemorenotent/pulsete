@@ -8,6 +8,7 @@ import {
 } from './navigation-history.js';
 import { configureNotificationPermissions } from './notification-permissions.js';
 import { configureDesktopZoom } from './zoom.js';
+import { confirmEditsSaved } from './flush-edits.js';
 import { configureDesktopDiagnostics, observeDesktopWindow } from './diagnostics.js';
 
 let mainWindow: BrowserWindow | null = null;
@@ -45,9 +46,10 @@ app.on('before-quit', (event) => {
   event.preventDefault();
   if (isQuitting) return;
   isQuitting = true;
-  void stopServer().finally(() => {
-    shutdownComplete = true;
-    app.quit();
+  void quitAfterSaving().catch((error: unknown) => {
+    diagnosticLog('shutdown-failed', { message: String(error) });
+    isQuitting = false;
+    if (mainWindow && !mainWindow.isDestroyed()) mainWindow.setEnabled(true);
   });
 });
 
@@ -55,11 +57,11 @@ app.on('window-all-closed', () => {
   app.quit();
 });
 
-process.once('SIGINT', () => {
+process.on('SIGINT', () => {
   app.quit();
 });
 
-process.once('SIGTERM', () => {
+process.on('SIGTERM', () => {
   app.quit();
 });
 
@@ -97,6 +99,7 @@ function createMainWindow(server: DesktopServer) {
     title: 'Pulsete',
     icon: join(app.getAppPath(), 'build-resources', 'icons', '512x512.png'),
     webPreferences: {
+      preload: join(__dirname, 'preload.cjs'),
       contextIsolation: true,
       nodeIntegration: false,
       sandbox: true,
@@ -109,6 +112,12 @@ function createMainWindow(server: DesktopServer) {
 
   window.once('ready-to-show', () => {
     window.show();
+  });
+
+  window.on('close', (event) => {
+    if (shutdownComplete) return;
+    event.preventDefault();
+    if (!isQuitting) app.quit();
   });
 
   window.on('closed', () => {
@@ -148,10 +157,19 @@ function createMainWindow(server: DesktopServer) {
   return window;
 }
 
-async function stopServer() {
+async function quitAfterSaving() {
+  if (mainWindow && !mainWindow.isDestroyed() && !await confirmEditsSaved(mainWindow)) {
+    isQuitting = false;
+    return;
+  }
   const current = serverHandle;
   serverHandle = null;
-  await current?.close();
+  try {
+    await current?.close();
+  } finally {
+    shutdownComplete = true;
+    app.quit();
+  }
 }
 
 function hasSameOrigin(value: string, expected: string) {

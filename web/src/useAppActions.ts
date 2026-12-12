@@ -16,8 +16,10 @@ import {
   type MutableRef,
 } from './app-actions-types.js';
 import type { SocketHandle } from './client.js';
+import type { AppStoreApi } from './app-store.js';
 
 type CreateAppActionsParams = {
+  subscribeActions?: AppStoreApi['subscribeActions'];
   applyServerMessages: ApplyServerMessages;
   getConversation?: AppActionContext['getConversation'];
   getDraft: AppActionContext['getDraft'];
@@ -74,7 +76,7 @@ export const createAppActions = (params: CreateAppActionsParams) => {
     }),
     ...createPreferenceActions(actionContext),
     ...mutedNickActions,
-    ...createMessagePinActions(actionContext),
+    ...createMessagePinActions({ ...actionContext, subscribeActions: params.subscribeActions }),
     ...createChatActions({
       ...actionContext,
       ...gateway,

@@ -1,11 +1,12 @@
 import { isSameIrcIdentifier } from '../../shared/irc-identifiers.js';
-import type { AppDomainState, State } from './app-types.js';
+import type { Action, AppDomainState, State } from './app-types.js';
 import type { SelectedBuffer } from './workspace-types.js';
 
 export const rememberNetworkSelection = (
   previous: State,
   domain: AppDomainState,
   selection: SelectedBuffer | null,
+  action: Action,
 ) => {
   let remembered = previous.transient.lastSelectionByNetworkId;
   if (domain.buffers !== previous.domain.buffers
@@ -18,7 +19,11 @@ export const rememberNetworkSelection = (
         next = null;
       } else if (saved.kind === 'buffer') {
         if (!domain.buffers.some((buffer) => buffer.id === saved.bufferId && buffer.networkId === networkId)) {
-          next = null;
+          const replacement = action.type === 'remove-buffer' && action.bufferId === saved.bufferId
+            && action.networkId === networkId && action.replacementBufferId;
+          next = replacement && domain.buffers.some(buffer => buffer.id === replacement && buffer.networkId === networkId)
+            ? { kind: 'buffer', bufferId: replacement }
+            : null;
         }
       } else {
         const joined = domain.buffers.find((buffer) => buffer.networkId === networkId

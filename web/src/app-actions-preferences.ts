@@ -3,6 +3,8 @@ import type { NetworkUserIdentity } from '../../shared/user-identity.js';
 import type { AppActionContext } from './app-actions-types.js';
 import { api } from './client.js';
 import { createAppMutationExecutor } from './app-mutation.js';
+import { ApiRequestError } from './api-request.js';
+import type { SaveResult } from './autosave-queue.js';
 
 type PreferenceActionParams = Pick<AppActionContext, 'applyServerMessages' | 'updateBanner'>;
 
@@ -18,12 +20,20 @@ export const createPreferenceActions = ({
       failureValue: false,
       mapResult: () => true,
     }),
-    saveDraft: (bufferId: string, body: string) => executeMutation({
-      request: () => api.saveDraft(bufferId, body),
-      errorMessage: 'Could not save draft',
-      failureValue: false,
-      mapResult: () => true,
-    }),
+    async saveDraft(bufferId: string, body: string, signal?: AbortSignal): Promise<SaveResult> {
+      try {
+        const result = await api.saveDraft(bufferId, body, signal);
+        if (!signal?.aborted) applyServerMessages(result.messages);
+        return true;
+      } catch (error) {
+        if (signal?.aborted) return 'rejected';
+        updateBanner('error', error instanceof Error ? error.message : 'Could not save draft');
+        // Retrying the same invalid body or a removed conversation cannot succeed.
+        return error instanceof ApiRequestError && [400, 404, 413, 422].includes(error.status)
+          ? 'rejected'
+          : false;
+      }
+    },
     saveAvatarOverride: (payload: {
       networkId: string;
       nick: string;

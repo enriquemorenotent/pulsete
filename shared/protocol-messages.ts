@@ -25,6 +25,8 @@ import {
   workspacePreferencesSchema,
 } from './protocol-preferences.js';
 
+export const clientMessageLimitBytes = 64 * 1024;
+
 const baseClientSchema = z.object({
   type: z.string(),
 });
@@ -175,6 +177,7 @@ export const serverMessageSchema = z.discriminatedUnion('type', [
   baseServerSchema.extend({ type: z.literal('message.pin.updated'), message: chatMessageSchema }),
   baseServerSchema.extend({
     type: z.literal('message.remove'),
+    cleared: z.literal(true).optional(),
     bufferId: z.string().optional(),
     networkId: z.string(),
     target: z.string(),

@@ -193,7 +193,7 @@ export type StorageSnapshotSource = {
   listNetworks(): StoredNetworkProfile[];
   listNickEmojis(networkId?: string): NickEmojiState[];
   listRecentMessages(limit?: number): AppSnapshot['messages'];
-  listRecentMessagesForBufferIds(bufferIds: readonly string[], limit: number): AppSnapshot['messages'];
+  listRecentMessagesForBufferIds(bufferIds: readonly string[], limit: number, totalLimit: number): AppSnapshot['messages'];
   getPreferences(): AppSnapshot['preferences'];
   isLegacyBrowserImportPending(): boolean;
   listDrafts(): AppSnapshot['drafts'];

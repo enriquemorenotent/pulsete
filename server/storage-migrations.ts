@@ -9,7 +9,21 @@ import { repairStorageSchema } from './storage-schema-repair.js';
 
 export const currentStorageSchemaVersion = storageMigrations[storageMigrations.length - 1]!.version;
 
+export class NewerDatabaseError extends Error {
+  constructor(version: number) {
+    super(`This database uses schema version ${version}. This copy of Pulsete supports up to version ${currentStorageSchemaVersion}. Update Pulsete to open it.`);
+    this.name = 'NewerDatabaseError';
+  }
+}
+
+export const readSupportedStorageVersion = (db: SqliteDb) => {
+  const version = getStorageSchemaVersion(db);
+  if (version > currentStorageSchemaVersion) throw new NewerDatabaseError(version);
+  return version;
+};
+
 export const applyStorageMigrations = (db: SqliteDb, context: StorageMigrationContext) => {
+  let version = readSupportedStorageVersion(db);
   if (!context.existedBeforeOpen) {
     // Commit the starting schema and its version together so an interrupted
     // first launch cannot leave modern tables labeled as a version-0 database.
@@ -18,13 +32,13 @@ export const applyStorageMigrations = (db: SqliteDb, context: StorageMigrationCo
       db.exec(storageBootstrapSchemaSql);
       setUserVersion(db, storageBootstrapSchemaVersion);
       db.exec('COMMIT');
+      version = storageBootstrapSchemaVersion;
     } catch (error) {
       db.exec('ROLLBACK');
       throw error;
     }
   }
 
-  let version = getStorageSchemaVersion(db);
   for (const migration of storageMigrations) {
     if (version >= migration.version) {
       continue;

@@ -78,7 +78,7 @@ export type ConversationActions = {
     beforeMessageId?: string,
     init?: Pick<RequestInit, 'signal'>,
   ) => Promise<BufferHistoryPayload>;
-  saveBufferNotes: (buffer: BufferState, notes: string) => Promise<BufferState | null>;
+  saveBufferNotes: (buffer: BufferState, notes: string, signal?: AbortSignal) => Promise<BufferState | null>;
   openOrSelectQueryBuffer: (
     network: NetworkProfile,
     nick: string,

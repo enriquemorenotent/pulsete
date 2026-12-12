@@ -1,6 +1,9 @@
 import { useEffect, useState } from 'react';
 import { AutosaveQueue } from './autosave-queue.js';
+import { followConversationEdits } from './conversation-autosave.js';
+import { notesAutosave } from './notes-autosave.js';
 import type { ServerMessage } from '../../shared/protocol-messages.js';
+import type { DesktopEdits } from '../../shared/desktop-edits.js';
 import {
   selectBanner,
   selectBuffers,
@@ -32,14 +35,19 @@ type AppEffectsProps = {
   applySocketMessage: (message: ServerMessage) => void;
   applyServerMessages: ApplyServerMessages;
   assistantStore: Pick<AiAssistantStoreApi, 'pruneThreads' | 'clearThread'>;
-  composer: Pick<ComposerStoreApi, 'applyServerDrafts' | 'pruneContexts' | 'subscribeDrafts'>;
+  composer: ComposerStoreApi;
   saveDraft: AppActions['saveDraft'];
+  saveBufferNotes: AppActions['saveBufferNotes'];
   ui: Pick<
     AppTransientUiState,
     | 'didAutoOpenManagerRef'
     | 'socketRef'
   >;
 };
+
+declare global {
+  interface Window { pulseteEdits?: DesktopEdits }
+}
 
 export function AppEffects(props: AppEffectsProps) {
   const dispatch = useAppDispatch();
@@ -101,16 +109,28 @@ export function AppEffects(props: AppEffectsProps) {
     draftSaveQueue.setSave(props.saveDraft);
   }, [draftSaveQueue, props.saveDraft]);
 
+  useEffect(() => followConversationEdits(appStore, {
+    composer: props.composer,
+    drafts: draftSaveQueue,
+    notes: notesAutosave,
+    saveBufferNotes: props.saveBufferNotes,
+  }), [appStore, draftSaveQueue, props.composer, props.saveBufferNotes]);
+
   useEffect(() => {
     draftSaveQueue.resume();
     const unsubscribe = props.composer.subscribeDrafts((bufferId, body) => {
       draftSaveQueue.enqueue(bufferId, body);
     });
     const flush = () => draftSaveQueue.flush();
+    const unsubscribeQuit = window.pulseteEdits?.onFlush(async () => {
+      const results = await Promise.all([draftSaveQueue.flushAndWait(), notesAutosave.flushAndWait()]);
+      return results.every(Boolean);
+    });
     window.addEventListener('blur', flush);
     window.addEventListener('pagehide', flush);
     return () => {
       unsubscribe();
+      unsubscribeQuit?.();
       window.removeEventListener('blur', flush);
       window.removeEventListener('pagehide', flush);
       draftSaveQueue.stop();

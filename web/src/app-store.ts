@@ -81,14 +81,13 @@ export const createAppStore = (state: State = initialState): AppStoreApi => {
     dispatch(action) {
       const previousState = currentState;
       const nextState = reducer(currentState, action);
-      if (nextState === currentState) {
-        return;
-      }
       currentState = nextState;
+      // Action observers also need arrivals hidden from a historical window.
+      // State subscribers only need a notification when state actually changed.
       for (const listener of actionListeners) {
         listener({ action, previousState, state: nextState });
       }
-      notify();
+      if (nextState !== previousState) notify();
     },
     getState: () => currentState,
     subscribe(listener) {

@@ -49,6 +49,7 @@ const initialDomainState: AppDomainState = {
 };
 
 const initialTransientState: AppTransientState = {
+  historySession: 0,
   selection: null,
   lastSelectionByNetworkId: {},
   banner: null,
@@ -117,7 +118,7 @@ export const reducer = (state: State, action: Action): State => {
       ?? reduceConversationDomain(state.domain, action, selectedBufferId)
       ?? state.domain;
   const selection = resolveNextSelection(state, reducedDomain, action);
-  const lastSelectionByNetworkId = rememberNetworkSelection(state, reducedDomain, selection);
+  const lastSelectionByNetworkId = rememberNetworkSelection(state, reducedDomain, selection, action);
   const nextSelectedBufferId = selection?.kind === 'buffer' ? selection.bufferId : null;
   const messages = retainConversationMessageBudget(
     reducedDomain.messages,
@@ -154,11 +155,21 @@ export const reducer = (state: State, action: Action): State => {
     domain.buffers === state.domain.buffers
       ? reducedTransient
       : pruneTransientBufferHistory(reducedTransient, domain.buffers);
-  const transient = reconcileRetainedMessageHistory(
+  const retained = reconcileRetainedMessageHistory(
     prunedTransient,
     domain.messages,
     trimmedBufferIds,
   );
+  // Scope pending HTTP reads to a single visit and its data, even when the
+  // same conversation is selected again before a response arrives.
+  const resetHistory = selectedBufferId !== nextSelectedBufferId
+    || action.type === 'snapshot'
+    || action.type === 'gateway-disconnected'
+    || (action.type === 'remove-messages' && action.cleared && action.bufferId === selectedBufferId)
+    || (action.type === 'remove-buffer' && action.replacementBufferId === selectedBufferId);
+  const transient = resetHistory
+    ? { ...retained, historySession: state.transient.historySession + 1 }
+    : retained;
 
   if (domain === state.domain && transient === state.transient) {
     return state;

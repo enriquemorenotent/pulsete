@@ -108,6 +108,8 @@ export class TranscriptViewportController {
     scroller: HTMLElement | null;
   }) {
     const { previous, rowKeys, scroller } = input;
+    // There is no last row to restore after a history clear.
+    if (rowKeys.length === 0) return null;
     const retained = new Set(rowKeys);
     const messages = previous.rows.filter(key => !key.startsWith('day-divider:') && !key.startsWith('unread-divider:'));
     const evicted = messages.length > 0 && (!retained.has(messages[0]!) || !retained.has(messages.at(-1)!));

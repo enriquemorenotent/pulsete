@@ -13,6 +13,7 @@ import {
 import {
   attachHistory,
   DeferredPopStateHistory,
+  FakeHistory,
   makeReadyState,
   selection,
 } from './helpers/conversation-navigation-history-test-helpers.js';
@@ -43,6 +44,28 @@ test('back and forward revisit conversation tabs in selection order', () => {
   navigation.dispose();
 });
 
+test('Back follows a PM merged while another chat was open without adding a visit', () => {
+  const server = makeBuffer({ id: 'server' });
+  const first = makeBuffer({ id: 'first', kind: 'query', target: 'Alice' });
+  const second = makeBuffer({ id: 'second', kind: 'query', target: 'OtherNick' });
+  const surviving = makeBuffer({ id: 'third', kind: 'query', target: 'NewNick' });
+  const store = createAppStore(makeReadyState({
+    buffers: [server, first, second, surviving], selection: selection(server.id),
+  }));
+  const navigation = attachHistory(store);
+  store.dispatch({ type: 'select', selection: selection(first.id) });
+  store.dispatch({ type: 'select', selection: selection(server.id) });
+  for (const [from, to] of [[first, second], [second, surviving]] as const) {
+    store.dispatch({ type: 'remove-buffer', networkId: first.networkId, bufferId: from.id, replacementBufferId: to.id });
+  }
+  assert.equal(navigation.history.entries.length, 3);
+  navigation.history.back();
+  assert.deepEqual(store.getState().transient.selection, selection(surviving.id));
+  navigation.history.forward();
+  assert.deepEqual(store.getState().transient.selection, selection(server.id));
+  navigation.dispose();
+});
+
 test('same-tab selections do not add entries and a new choice clears forward history', () => {
   const buffers = [
     makeBuffer({ id: 'server' }),
@@ -66,6 +89,69 @@ test('same-tab selections do not add entries and a new choice clears forward his
   assert.equal(navigation.controller.navigate('forward'), false);
   assert.deepEqual(store.getState().transient.selection, selection('server'));
 
+  navigation.dispose();
+});
+
+test('Back respects both the start of Pulsete history and the oldest remaining browser entry', () => {
+  const history = new FakeHistory();
+  history.pushState({ unrelated: true }, '');
+  const store = createAppStore(makeReadyState({
+    buffers: [
+      makeBuffer({ id: 'server' }),
+      makeBuffer({ id: 'alice', kind: 'query', target: 'Alice' }),
+      makeBuffer({ id: 'bob', kind: 'query', target: 'Bob' }),
+    ],
+    selection: selection('server'),
+  }));
+  const navigation = attachHistory(store, history);
+  assert.equal(history.canGoBack, true);
+  assert.equal(navigation.controller.navigate('back'), false);
+
+  store.dispatch({ type: 'select', selection: selection('alice') });
+  store.dispatch({ type: 'select', selection: selection('bob') });
+  history.entries.splice(0, history.index);
+  history.index = 0;
+  assert.equal(navigation.controller.navigate('back'), false);
+  store.dispatch({ type: 'remove-buffer', bufferId: 'bob', networkId: 'network-1' });
+  assert.deepEqual(store.getState().transient.selection, selection('server'));
+  navigation.dispose();
+});
+
+test('switching networks records the remembered conversation and replaces a forward branch', () => {
+  const first = makeNetwork({ workspaceOpen: true });
+  const second = makeNetwork({ id: 'second', workspaceOpen: true });
+  const store = createAppStore(makeReadyState({
+    networks: [first, second],
+    buffers: [
+      makeBuffer({ id: 'server' }),
+      makeBuffer({ id: 'other-server', networkId: second.id }),
+      makeBuffer({ id: 'alice', kind: 'query', target: 'Alice' }),
+      makeBuffer({ id: 'bob', networkId: second.id, kind: 'query', target: 'Bob' }),
+    ],
+    selection: selection('server'),
+  }));
+  const navigation = attachHistory(store);
+  const switchTo = (networkId: string) => store.dispatch({ type: 'switch-network', networkId });
+
+  store.dispatch({ type: 'select', selection: selection('alice') });
+  switchTo(second.id);
+  store.dispatch({ type: 'select', selection: selection('bob') });
+  switchTo(first.id);
+  switchTo(first.id);
+  assert.deepEqual(store.getState().transient.selection, selection('alice'));
+  assert.equal(navigation.history.entries.length, 5);
+  navigation.history.back();
+  assert.deepEqual(store.getState().transient.selection, selection('bob'));
+  navigation.history.forward();
+  assert.deepEqual(store.getState().transient.selection, selection('alice'));
+
+  navigation.history.back();
+  navigation.history.back();
+  assert.deepEqual(store.getState().transient.selection, selection('other-server'));
+  switchTo(first.id);
+  assert.deepEqual(store.getState().transient.selection, selection('alice'));
+  assert.equal(navigation.history.entries.length, 4);
+  assert.equal(navigation.controller.navigate('forward'), false);
   navigation.dispose();
 });
 
@@ -144,6 +230,41 @@ test('a joining channel becoming ready replaces its pending history entry', () =
   navigation.dispose();
 });
 
+test('a background join resolves on the original network for Back, Forward and immediate close', () => {
+  const pending = makePendingChannel({ channel: '#Help' });
+  const other = makeNetwork({ id: 'other', workspaceOpen: true });
+  const store = createAppStore(makeReadyState({
+    networks: [makeNetwork({ workspaceOpen: true }), other],
+    buffers: [
+      makeBuffer({ id: 'server' }),
+      makeBuffer({ id: 'other-help', kind: 'channel', networkId: other.id, target: '#help' }),
+      makeBuffer({ id: 'alice', kind: 'query', target: 'Alice' }),
+    ],
+    selection: selection('server'),
+    pendingChannels: [pending],
+  }));
+  const history = new DeferredPopStateHistory();
+  const navigation = attachHistory(store, history);
+  store.dispatch({ type: 'select', selection: { kind: 'pending-channel', ...pending } });
+  store.dispatch({ type: 'select', selection: selection('alice') });
+  store.dispatch({
+    type: 'upsert-buffer',
+    buffer: makeBuffer({ id: 'joined', kind: 'channel', target: '#help' }),
+  });
+  assert.deepEqual(store.getState().transient.selection, selection('alice'));
+  store.dispatch({ type: 'remove-buffer', networkId: pending.networkId, bufferId: 'alice' });
+  assert.deepEqual(store.getState().transient.selection, selection('joined'));
+  assert.equal(history.flushPopState(), true);
+  assert.deepEqual(store.getState().transient.selection, selection('joined'));
+  history.back();
+  assert.equal(history.flushPopState(), true);
+  assert.deepEqual(store.getState().transient.selection, selection('server'));
+  history.forward();
+  assert.deepEqual(store.getState().transient.selection, selection('joined'));
+  assert.equal(history.entries.length, 3);
+  navigation.dispose();
+});
+
 test('stale historical tabs fall back to the server from the same network', () => {
   const firstNetwork = makeNetwork({
     id: 'network-1',
@@ -213,6 +334,60 @@ test('current history state restores after reload without adding an entry', () =
   );
   assert.equal(reloadedNavigation.history.entries.length, 2);
   reloadedNavigation.dispose();
+});
+
+test('keyboard Forward keeps working after a reload in the middle of history', () => {
+  const initial = makeReadyState({
+    buffers: [
+      makeBuffer({ id: 'server' }),
+      makeBuffer({ id: 'channel', kind: 'channel', target: '#help' }),
+      makeBuffer({ id: 'alice', kind: 'query', target: 'Alice' }),
+    ],
+    selection: selection('server'),
+  });
+  const store = createAppStore(initial);
+  const first = attachHistory(store);
+  store.dispatch({ type: 'select', selection: selection('channel') });
+  store.dispatch({ type: 'select', selection: selection('alice') });
+  first.history.back();
+  first.dispose();
+
+  const reloaded = createAppStore(initial);
+  const navigation = attachHistory(reloaded, first.history);
+  assert.deepEqual(reloaded.getState().transient.selection, selection('channel'));
+  assert.equal(navigation.controller.navigate('forward'), true);
+  assert.deepEqual(reloaded.getState().transient.selection, selection('alice'));
+  assert.equal(navigation.controller.navigate('forward'), false);
+  assert.equal(navigation.history.entries.length, 3);
+  navigation.dispose();
+});
+
+test('a network switch takes precedence over a queued reload restoration', () => {
+  const second = makeNetwork({ id: 'second', workspaceOpen: true });
+  const initial = makeReadyState({
+    networks: [makeNetwork({ workspaceOpen: true }), second],
+    buffers: [
+      makeBuffer({ id: 'server' }),
+      makeBuffer({ id: 'alice', kind: 'query', target: 'Alice' }),
+      makeBuffer({ id: 'other-server', networkId: second.id }),
+    ],
+    selection: selection('server'),
+  });
+  const store = createAppStore(initial);
+  const first = attachHistory(store);
+  store.dispatch({ type: 'select', selection: selection('alice') });
+  first.dispose();
+
+  const reloaded = createAppStore(initial);
+  const queued: Array<() => void> = [];
+  const navigation = attachHistory(reloaded, first.history, callback => queued.push(callback));
+  assert.equal(queued.length, 1);
+  reloaded.dispatch({ type: 'switch-network', networkId: second.id });
+  queued[0]!();
+  assert.deepEqual(reloaded.getState().transient.selection, selection('other-server'));
+  navigation.history.back();
+  assert.deepEqual(reloaded.getState().transient.selection, selection('alice'));
+  navigation.dispose();
 });
 
 test('loading initialization replaces the first entry after the snapshot', () => {

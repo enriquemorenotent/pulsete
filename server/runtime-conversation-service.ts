@@ -1,4 +1,5 @@
 import { notFound } from './app-error.js';
+import type { ReadReceipt } from '../shared/protocol-chat.js';
 import type { RuntimeEvent } from './irc-types.js';
 import {
   clearRuntimeConversationBufferHistory,
@@ -47,8 +48,8 @@ export class RuntimeConversationService {
     return clearRuntimeConversationBufferHistory(this.options, bufferId);
   }
 
-  markBufferRead(bufferId: string) {
-    return markRuntimeConversationBufferRead(this.options, bufferId);
+  markBufferRead(bufferId: string, expected?: ReadReceipt) {
+    return markRuntimeConversationBufferRead(this.options, bufferId, expected);
   }
 
   saveBufferNotes(bufferId: string, notes: string) {

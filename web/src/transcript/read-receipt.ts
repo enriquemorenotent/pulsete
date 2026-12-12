@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { useCallback } from 'react';
 import type { BufferState } from '../../../shared/protocol-chat.js';
 import type { ServerMessage } from '../../../shared/protocol-messages.js';
 import type { ApplyServerMessages } from '../app-actions-types.js';
@@ -16,7 +16,7 @@ type MarkSelectedBufferReadParams = {
   markBufferRead: MarkBufferRead;
   signal: AbortSignal;
   isCurrentRequest: () => boolean;
-  onSettled: () => void;
+  onSettled?: () => void;
 };
 
 type UseSelectedBufferReadReceiptParams = {
@@ -24,86 +24,37 @@ type UseSelectedBufferReadReceiptParams = {
   documentVisible: boolean;
   selectedBuffer: BufferState | null;
   windowFocused: boolean;
+  liveHistoryLoaded: boolean;
 };
 
 export function useSelectedBufferReadReceipt(params: UseSelectedBufferReadReceiptParams) {
-  const readRequestAbortRef = useRef<AbortController | null>(null);
-  const readRequestBufferIdRef = useRef<string | null>(null);
-  const readRequestRef = useRef(0);
-  const readRequestsMountedRef = useRef(true);
-
-  useEffect(() => {
-    readRequestsMountedRef.current = true;
-    return () => {
-      readRequestsMountedRef.current = false;
-      readRequestRef.current += 1;
-      readRequestBufferIdRef.current = null;
-      readRequestAbortRef.current?.abort();
-      readRequestAbortRef.current = null;
-    };
-  }, []);
-
-  useEffect(() => {
-    if (!params.selectedBuffer) {
-      return;
-    }
-    if (
-      !shouldMarkSelectedBufferRead({
-        selectedBuffer: params.selectedBuffer,
-        documentVisible: params.documentVisible,
-        windowFocused: params.windowFocused,
-      })
-      || readRequestBufferIdRef.current === params.selectedBuffer.id
-    ) {
-      return;
-    }
-    const requestBufferId = params.selectedBuffer.id;
-    readRequestAbortRef.current?.abort();
+  const { applyServerMessages, selectedBuffer, liveHistoryLoaded } = params;
+  const bufferId = selectedBuffer?.id;
+  const unread = selectedBuffer?.unread;
+  const firstUnreadMessageId = selectedBuffer?.firstUnreadMessageId;
+  // Virtuoso mounts overscan rows. Only acknowledge the live end when it
+  // actually intersects the visible transcript, including after scrolling.
+  const observe = useCallback((marker: HTMLSpanElement | null) => {
+    if (!marker || !bufferId || unread === undefined) return;
     const controller = new AbortController();
-    const requestId = readRequestRef.current + 1;
-    readRequestRef.current = requestId;
-    readRequestBufferIdRef.current = requestBufferId;
-    readRequestAbortRef.current = controller;
-    void markSelectedBufferRead({
-      bufferId: requestBufferId,
-      applyServerMessages: params.applyServerMessages,
-      markBufferRead: api.markBufferRead,
-      signal: controller.signal,
-      isCurrentRequest: () =>
-        readRequestsMountedRef.current
-        && readRequestRef.current === requestId
-        && readRequestBufferIdRef.current === requestBufferId,
-      onSettled: () => {
-        if (readRequestAbortRef.current === controller) {
-          readRequestAbortRef.current = null;
-        }
-        if (readRequestBufferIdRef.current === requestBufferId) {
-          readRequestBufferIdRef.current = null;
-        }
-      },
+    const observer = new IntersectionObserver(entries => {
+      if (!entries.at(-1)?.isIntersecting || controller.signal.aborted) return;
+      observer.disconnect();
+      void markSelectedBufferRead({
+        bufferId,
+        applyServerMessages,
+        markBufferRead: (id, init) => api.markBufferRead(id, init, { unread, firstUnreadMessageId }),
+        signal: controller.signal,
+        isCurrentRequest: () => !controller.signal.aborted,
+      });
     });
-  }, [
-    params.applyServerMessages,
-    params.documentVisible,
-    params.selectedBuffer,
-    params.windowFocused,
-  ]);
-
-  useEffect(() => {
-    if (
-      !params.selectedBuffer
-      || !shouldMarkSelectedBufferRead({
-        selectedBuffer: params.selectedBuffer,
-        documentVisible: params.documentVisible,
-        windowFocused: params.windowFocused,
-      })
-    ) {
-      readRequestRef.current += 1;
-      readRequestBufferIdRef.current = null;
-      readRequestAbortRef.current?.abort();
-      readRequestAbortRef.current = null;
-    }
-  }, [params.documentVisible, params.selectedBuffer, params.windowFocused]);
+    observer.observe(marker);
+    return () => {
+      observer.disconnect();
+      controller.abort();
+    };
+  }, [applyServerMessages, bufferId, unread, firstUnreadMessageId]);
+  return liveHistoryLoaded && shouldMarkSelectedBufferRead(params) ? observe : undefined;
 }
 
 export async function markSelectedBufferRead({
@@ -123,7 +74,7 @@ export async function markSelectedBufferRead({
     // Read receipts are opportunistic; connection failures are reflected by the gateway state.
   } finally {
     if (isCurrentRequest()) {
-      onSettled();
+      onSettled?.();
     }
   }
 }

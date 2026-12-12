@@ -1,5 +1,5 @@
 import type { PickDccFile } from '../shared/dcc.js';
-import { utilityProcess } from 'electron';
+import { dialog, utilityProcess } from 'electron';
 import { join } from 'node:path';
 import type { PulseteServerOptions } from '../server/server-app.js';
 
@@ -25,6 +25,13 @@ export const startDesktopServer = (options: PulseteServerOptions, onExit: () => 
     }, 60_000);
     child.once('spawn', () => child.postMessage({ type: 'start', options }));
     child.on('message', (message) => {
+      if (message?.type === 'newer-database' && !ready) {
+        clearTimeout(timeout);
+        child.kill();
+        dialog.showErrorBox('Pulsete needs an update', message.message);
+        reject(new Error(message.message));
+        return;
+      }
       if (message?.type === 'dcc-dialog' && ready && !closing) {
         void pickDccFile(message.request).catch(() => null).then(path => {
           if (!exited && !closing) child.postMessage({ type: 'dcc-dialog-result', id: message.id, path });

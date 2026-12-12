@@ -42,6 +42,18 @@ test('server switching restores each server’s last channel or DM and keeps the
   assert.deepEqual(h.state().transient.selection, selected(queryA.id));
 });
 
+test('switching back follows a merged private chat while another network was selected', () => {
+  const h = setup();
+  const replacement = { ...queryA, id: 'a:survivor' };
+  h.select(queryA.id);
+  h.actions.switchNetwork(networkB);
+  h.dispatch({ type: 'upsert-buffer', buffer: replacement });
+  h.dispatch({ type: 'remove-buffer', networkId: networkA.id, bufferId: queryA.id, replacementBufferId: replacement.id });
+  assert.deepEqual(h.state().transient.selection, selected(serverB.id));
+  h.actions.switchNetwork(networkA);
+  assert.deepEqual(h.state().transient.selection, selected(replacement.id));
+});
+
 test('explicitly opening the server log remains possible and remembers that view', () => {
   const h = setup();
   h.select(channelA.id);

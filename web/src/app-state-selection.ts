@@ -64,6 +64,8 @@ export const resolveNextSelection = (
         previous.transient.selection?.kind === 'buffer'
         && previous.transient.selection.bufferId === action.bufferId
       ) {
+        const replacement = action.replacementBufferId && getConversation().findBufferById(action.replacementBufferId);
+        if (replacement && replacement.networkId === action.networkId) return selectionFor(replacement);
         return getConversation().fallbackSelection(domain.networks, action.networkId);
       }
       return selection;

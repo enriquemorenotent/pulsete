@@ -38,6 +38,23 @@ test('merged unread messages survive a newer read marker, mute changes, and rest
   reopened.close();
 });
 
+test('a late read receipt cannot clear a newer unread message', () => {
+  const { storage, network, add } = setup();
+  try {
+    const query = storage.conversations.upsertQuery(network.id, 'alice');
+    add('one', 'alice', 1);
+    const seen = storage.conversations.getBuffer(query.id)!;
+    add('two', 'alice', 2);
+    const pending = markConversationBufferRead(storage.conversations, query.id, seen);
+    assert.equal(pending.unread, 2);
+    const read = markConversationBufferRead(storage.conversations, query.id, pending);
+    assert.equal(read.unread, 0);
+    assert.equal(read.lastReadMessageId, 'two');
+  } finally {
+    storage.close();
+  }
+});
+
 test('muting hides unread messages; reading while muted prevents them returning on unmute', () => {
   const { storage, network, add } = setup();
   const buffer = storage.conversations.upsertQuery(network.id, 'alice');

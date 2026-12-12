@@ -85,7 +85,11 @@ export const createComposerStore = (
     getState: () => state,
     hasDraft: (contextKey) => hasStoredComposerDraft(state, contextKey),
     pruneContexts: (contextKeys) => {
-      update((current) => pruneComposerDraftContexts(current, contextKeys));
+      const active = new Set(contextKeys);
+      for (const id of dirtyDrafts.keys()) {
+        if (!active.has(id)) dirtyDrafts.delete(id);
+      }
+      update((current) => pruneComposerDraftContexts(current, active));
     },
     recordComposerEntry: (contextKey, entry) => {
       update((current) => pushComposerHistoryEntryForContext(current, contextKey, entry));

@@ -130,6 +130,7 @@ const toActions = (message: ServerMessage): Action[] => {
     case 'message.remove':
       return [{
         type: 'remove-messages',
+        ...(message.cleared ? { cleared: true } : {}),
         networkId: message.networkId,
         target: message.target,
         messageIds: message.messageIds,

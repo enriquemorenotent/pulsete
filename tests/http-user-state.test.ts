@@ -4,10 +4,36 @@ import { createNetworkInput } from './helpers/http-server-helpers.js';
 import { requestJson } from './helpers/http-request-helpers.js';
 import { createHttpRuntimeContext } from './helpers/http-runtime-test-helpers.js';
 import { waitForWebSocketMessageType } from './helpers/http-websocket-test-helpers.js';
+import { maxDraftCharacters } from '../shared/protocol-preferences.js';
 
 const pngDataUrl = `data:image/png;base64,${Buffer.from([
   0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a,
 ]).toString('base64')}`;
+
+test('draft and notes uploads allow UTF-8 and JSON overhead without removing the draft length limit', async () => {
+  const context = await createHttpRuntimeContext();
+  try {
+    const network = context.storage.networks.upsert(createNetworkInput({ workspaceOpen: true }));
+    const query = context.storage.conversations.upsertQuery(network.id, 'Alice');
+    const path = `/api/buffers/${query.id}`;
+    for (const char of ['x', '字', '\u0001']) {
+      const body = char.repeat(maxDraftCharacters);
+      const result = await requestJson(context.port, 'PUT', path + '/draft', { body });
+      assert.equal(result.status, 200);
+      assert.equal(context.storage.drafts.get(query.id)?.body, body);
+    }
+    const tooLong = await requestJson(context.port, 'PUT', path + '/draft', {
+      body: 'x'.repeat(maxDraftCharacters + 1),
+    });
+    assert.equal(tooLong.status, 400);
+    const notes = '字'.repeat(maxDraftCharacters);
+    const saved = await requestJson(context.port, 'PUT', path + '/notes', { notes });
+    assert.equal(saved.status, 200);
+    assert.equal((saved.json.buffer as { notes: string }).notes, notes);
+  } finally {
+    await context.close();
+  }
+});
 
 test('preference and draft routes persist changes and broadcast snapshots', async () => {
   const context = await createHttpRuntimeContext({ websocket: true });

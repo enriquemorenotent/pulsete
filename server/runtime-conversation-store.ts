@@ -1,6 +1,6 @@
 import { isServerChannel } from '../shared/irc-server-rules.js';
 import { randomUUID } from 'node:crypto';
-import type { BufferState, ChannelState } from '../shared/protocol-chat.js';
+import type { BufferState, ChannelState, ReadReceipt } from '../shared/protocol-chat.js';
 import type { NetworkUserIdentity } from '../shared/user-identity.js';
 import { badRequest } from './app-error.js';
 import { normalizeStoredAttribution } from './message-attribution.js';
@@ -31,8 +31,12 @@ export const closeConversationBuffer = (store: RuntimeConversationStore, bufferI
   return store.removeBuffer(bufferId) ?? buffer;
 };
 
-export const markConversationBufferRead = (store: RuntimeConversationStore, bufferId: string) => {
+export const markConversationBufferRead = (store: RuntimeConversationStore, bufferId: string, expected?: ReadReceipt) => {
   const buffer = getRequiredBuffer(store, bufferId);
+  if (expected && (expected.unread !== buffer.unread
+    || expected.firstUnreadMessageId !== undefined && expected.firstUnreadMessageId !== buffer.firstUnreadMessageId)) {
+    return buffer;
+  }
   const latestMessage = store.listRecentMessagesForBufferIds([buffer.id], 1)[0] ?? null;
   const nextLastReadTs = latestMessage?.ts ?? buffer.lastReadTs ?? null;
   const nextLastReadMessageId = latestMessage?.id ?? buffer.lastReadMessageId ?? null;

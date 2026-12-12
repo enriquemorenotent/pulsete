@@ -69,6 +69,7 @@ export type ChatPaneProps = {
   canSearchHistory?: boolean;
   onSearchHistory?: SearchBufferHistory;
   canLoadOlderHistory?: boolean;
+  readMarkerRef?: React.RefCallback<HTMLSpanElement>;
   initialHistoryPending?: boolean;
   loadingOlderHistory?: boolean;
   onLoadOlderHistory?: () => Promise<number>;
@@ -183,6 +184,7 @@ export const ChatPane = memo(function ChatPane(props: ChatPaneProps) {
         inlineImageRendering={inlineImageRendering}
         listKind={isServerBuffer ? 'server' : 'chat'}
         canLoadOlderHistory={props.canLoadOlderHistory}
+        readMarkerRef={props.readMarkerRef}
         initialHistoryPending={props.initialHistoryPending}
         loadingOlderHistory={props.loadingOlderHistory}
         onOpenChannel={props.onOpenMentionedChannel}

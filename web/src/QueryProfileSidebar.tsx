@@ -6,7 +6,7 @@ import { PinnedMessagesSidebar } from './PinnedMessagesSidebar.js';
 
 export function QueryProfileSidebar(props: {
   buffer: BufferState | null;
-  onSaveNotes: (buffer: BufferState, notes: string) => Promise<BufferState | null>;
+  onSaveNotes: (buffer: BufferState, notes: string, signal?: AbortSignal) => Promise<BufferState | null>;
   pinned?: Omit<ComponentProps<typeof PinnedMessagesSidebar>, 'buffer' | 'embedded'>;
 }) {
   const buffer = props.buffer;
@@ -25,7 +25,7 @@ export function QueryProfileSidebar(props: {
           markdown
           variant="document"
           notes={buffer.notes ?? ''}
-          onSave={(notes) => props.onSaveNotes(buffer, notes).then(Boolean)}
+          onSave={(notes, signal) => props.onSaveNotes(buffer, notes, signal).then(Boolean)}
           placeholder="Write notes in Markdown…"
           scopeKey={`buffer:${buffer.id}`}
         />

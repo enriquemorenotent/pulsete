@@ -1,7 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { historyWindowLimit, type BufferState, type ChatMessage } from '../../../shared/protocol-chat.js';
 import type { Action, GatewayStatus } from '../app-types.js';
-import { api, type BufferHistoryPayload } from '../client.js';
+import { api } from '../client.js';
+import { useAppSelector, useAppStore } from '../app-store.js';
+import { readHistoryResponse } from '../history-response.js';
 
 type UseSelectedBufferHistoryParams = {
   dispatch: (action: Action) => void;
@@ -34,6 +36,7 @@ type LoadOlderBufferHistoryParams = {
 export type SelectedBufferHistoryControls = {
   canLoadOlderHistory: boolean;
   hasNewerHistory: boolean;
+  liveHistoryLoaded: boolean;
   initialHistoryPending: boolean;
   isLoadingOlderHistory: boolean;
   loadOlderHistory: () => Promise<number>;
@@ -41,8 +44,16 @@ export type SelectedBufferHistoryControls = {
 };
 
 export function useSelectedBufferHistory(params: UseSelectedBufferHistoryParams): SelectedBufferHistoryControls {
-  const historyRequestRef = useRef(0);
-  const loadingOlderRef = useRef(false);
+  const store = useAppStore();
+  const loadPage = useCallback((signal: AbortSignal): typeof api.loadHistory => (bufferId, limit, before) =>
+    readHistoryResponse({ bufferId, subscribeActions: store.subscribeActions, kind: 'page' },
+      () => api.loadHistory(bufferId, limit, before, { signal })), [store]);
+  const session = useAppSelector(state => state.transient.historySession);
+  const isCurrentSession = useCallback(
+    () => store.getState().transient.historySession === session,
+    [store, session],
+  );
+  const pageRequest = useRef<AbortController | null>(null);
   const [initialHistoryRequest, setInitialHistoryRequest] = useState<{
     bufferId: string;
     pending: boolean;
@@ -71,9 +82,8 @@ export function useSelectedBufferHistory(params: UseSelectedBufferHistoryParams)
     );
 
   useEffect(() => {
-    historyRequestRef.current += 1;
-    const requestId = historyRequestRef.current;
-    let active = true;
+    const controller = new AbortController();
+    setLoadingOlderHistory(false);
     if (!shouldLoadInitialHistory) {
       setInitialHistoryRequest(null);
     } else if (selectedBufferId) {
@@ -84,15 +94,18 @@ export function useSelectedBufferHistory(params: UseSelectedBufferHistoryParams)
       gatewayStatus: params.gatewayStatus,
       hasLoadedHistory,
       dispatch: params.dispatch,
-      loadHistory: api.loadHistory,
-      isCurrentRequest: () => active && historyRequestRef.current === requestId,
+      loadHistory: loadPage(controller.signal),
+      isCurrentRequest: () => !controller.signal.aborted && isCurrentSession()
+        && !!selectedBufferId && !store.getState().transient.historyLoadedByBufferId[selectedBufferId],
     }).finally(() => {
-      if (active && historyRequestRef.current === requestId && selectedBufferId) {
+      if (!controller.signal.aborted && isCurrentSession() && selectedBufferId) {
         setInitialHistoryRequest({ bufferId: selectedBufferId, pending: false });
       }
     });
     return () => {
-      active = false;
+      controller.abort();
+      pageRequest.current?.abort();
+      pageRequest.current = null;
     };
   }, [
     params.dispatch,
@@ -100,40 +113,44 @@ export function useSelectedBufferHistory(params: UseSelectedBufferHistoryParams)
     hasLoadedHistory,
     selectedBufferId,
     shouldLoadInitialHistory,
+    loadPage,
+    isCurrentSession,
+    store,
   ]);
 
-  const loadOlderHistory = useCallback(async () => {
-    if (loadingOlderRef.current) {
-      return 0;
-    }
-    loadingOlderRef.current = true;
+  const loadMore = useCallback(async (read: (signal: AbortSignal) => Promise<number>) => {
+    if (pageRequest.current || !isCurrentSession()) return 0;
+    const controller = new AbortController();
+    pageRequest.current = controller;
     setLoadingOlderHistory(true);
-    const requestId = historyRequestRef.current;
     try {
-      return await loadOlderBufferHistory({
-        beforeMessageId: oldestSelectedMessageId,
-        bufferId: selectedBufferId,
-        gatewayStatus: params.gatewayStatus,
-        dispatch: params.dispatch,
-        loadHistory: api.loadHistory,
-        isCurrentRequest: () => historyRequestRef.current === requestId,
-      });
+      return await read(controller.signal);
     } finally {
-      loadingOlderRef.current = false;
-      setLoadingOlderHistory(false);
+      if (pageRequest.current === controller) {
+        pageRequest.current = null;
+        setLoadingOlderHistory(false);
+      }
     }
-  }, [oldestSelectedMessageId, params.dispatch, params.gatewayStatus, selectedBufferId]);
+  }, [isCurrentSession]);
+
+  const loadOlderHistory = useCallback(() => loadMore(signal => loadOlderBufferHistory({
+    beforeMessageId: oldestSelectedMessageId,
+    bufferId: selectedBufferId,
+    gatewayStatus: params.gatewayStatus,
+    dispatch: params.dispatch,
+    loadHistory: loadPage(signal),
+    isCurrentRequest: () => !signal.aborted && isCurrentSession(),
+  })), [oldestSelectedMessageId, params.dispatch, params.gatewayStatus, selectedBufferId, isCurrentSession, loadPage, loadMore]);
 
   const newestSelectedMessageId = params.selectedMessages.at(-1)?.id;
-  const loadNewerHistory = useCallback(async () => {
-    if (loadingOlderRef.current || !selectedBufferId || !newestSelectedMessageId
+  const loadNewerHistory = useCallback(() => loadMore(async signal => {
+    if (!selectedBufferId || !newestSelectedMessageId
       || params.gatewayStatus !== 'connected' || !hasNewerHistory) return 0;
-    loadingOlderRef.current = true;
-    setLoadingOlderHistory(true);
-    const requestId = historyRequestRef.current;
     try {
-      const payload = await api.loadMessageHistoryWindow(selectedBufferId, newestSelectedMessageId);
-      if (historyRequestRef.current !== requestId) return 0;
+      const payload = await readHistoryResponse({
+        bufferId: selectedBufferId, subscribeActions: store.subscribeActions, kind: 'window',
+      }, () => api.loadMessageHistoryWindow(selectedBufferId, newestSelectedMessageId, { signal }));
+      if (signal.aborted || !isCurrentSession()) return 0;
       const cursorIndex = payload.messages.findIndex(({ id }) => id === newestSelectedMessageId);
       if (cursorIndex < 0) return 0;
       const messages = payload.messages.slice(cursorIndex + 1);
@@ -141,14 +158,11 @@ export function useSelectedBufferHistory(params: UseSelectedBufferHistoryParams)
         cursor: newestSelectedMessageId, direction: 'newer', messages, hasMore: payload.hasNewer });
       return messages.length;
     } catch {
-      if (historyRequestRef.current === requestId) params.dispatch({ type: 'set-banner',
+      if (!signal.aborted && isCurrentSession()) params.dispatch({ type: 'set-banner',
         banner: { kind: 'error', message: 'Failed to load newer history' } });
       return 0;
-    } finally {
-      loadingOlderRef.current = false;
-      setLoadingOlderHistory(false);
     }
-  }, [selectedBufferId, newestSelectedMessageId, params.gatewayStatus, hasNewerHistory, params.dispatch]);
+  }), [selectedBufferId, newestSelectedMessageId, params.gatewayStatus, hasNewerHistory, params.dispatch, isCurrentSession, store, loadMore]);
 
   return {
     canLoadOlderHistory:
@@ -157,6 +171,7 @@ export function useSelectedBufferHistory(params: UseSelectedBufferHistoryParams)
       && params.selectedMessages.length > 0
       && hasOlderHistory,
     hasNewerHistory,
+    liveHistoryLoaded: params.gatewayStatus === 'connected' && hasLoadedHistory && !hasNewerHistory,
     initialHistoryPending,
     isLoadingOlderHistory: loadingOlderHistory,
     loadOlderHistory,
@@ -180,7 +195,8 @@ export async function loadSelectedBufferHistory({
     if (!isCurrentRequest()) {
       return 0;
     }
-    applyHistoryPayload(dispatch, bufferId, payload, 'append-messages');
+    dispatch({ type: 'append-messages', messages: payload.messages });
+    dispatch({ type: 'history-buffer-loaded', bufferId, hasOlder: payload.hasMore, hasNewer: false });
     return payload.messages.length;
   } catch {
     if (!isCurrentRequest()) {
@@ -218,24 +234,3 @@ export async function loadOlderBufferHistory({
     return 0;
   }
 }
-
-const applyHistoryPayload = (
-  dispatch: (action: Action) => void,
-  bufferId: string,
-  payload: BufferHistoryPayload,
-  type: 'append-messages' | 'prepend-messages',
-) => {
-  dispatch({ type, messages: payload.messages });
-  dispatch(type === 'append-messages'
-    ? {
-        type: 'history-buffer-loaded',
-        bufferId,
-        hasOlder: payload.hasMore,
-        hasNewer: false,
-      }
-    : {
-        type: 'history-buffer-loaded',
-        bufferId,
-        hasOlder: payload.hasMore,
-      });
-};

@@ -16,7 +16,7 @@ import {
   prepareStorageReplacement,
   type PreparedStorageReplacement,
 } from './storage-backup-replacement.js';
-import { currentStorageSchemaVersion } from './storage-migrations.js';
+import { currentStorageSchemaVersion, getStorageSchemaVersion, readSupportedStorageVersion } from './storage-migrations.js';
 import { hasEncryptedNetworkPasswords } from './storage-networks.js';
 import { openSqliteDatabase, type SqliteDb } from './storage-sqlite.js';
 import { userStateStorageSchemaVersion } from './storage-user-state-schema.js';
@@ -59,6 +59,7 @@ export const createStorageBackup = (input: {
   db: SqliteDb;
   paths: AppPaths;
 }): StorageBackupDownload => {
+  const storageSchemaVersion = readSupportedStorageVersion(input.db);
   const createdAt = new Date();
   const tempDir = mkdtempSync(join(tmpdir(), 'pulsete-backup-'));
   const backupDatabasePath = join(tempDir, `${randomUUID()}.sqlite`);
@@ -69,7 +70,7 @@ export const createStorageBackup = (input: {
       createdAt: createdAt.toISOString(),
       format: backupFormat,
       secret: readNetworkSecret(input.paths.networkSecretPath),
-      storageSchemaVersion: currentStorageSchemaVersion,
+      storageSchemaVersion,
     };
     return {
       content: encodeBackupArchive(envelope, readFileSync(backupDatabasePath)),
@@ -168,9 +169,7 @@ const validateBackupDatabase = (databasePath: string, declaredVersion: number, h
     db = openSqliteDatabase(databasePath);
     const integrity = db.prepare('PRAGMA integrity_check').get() as { integrity_check?: string } | undefined;
     const foreignKeyErrors = db.prepare('PRAGMA foreign_key_check').all();
-    const version = Number(
-      (db.prepare('PRAGMA user_version').get() as { user_version?: number } | undefined)?.user_version ?? 0
-    );
+    const version = getStorageSchemaVersion(db);
     if (
       integrity?.integrity_check !== 'ok'
       || foreignKeyErrors.length > 0

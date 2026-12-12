@@ -18,7 +18,8 @@ import {
   upsertQueryPeerIdentity,
 } from './storage-query-identities.js';
 import type { BufferInput } from './storage-types.js';
-import { mergeQueryNotes, preserveQueryDraft, queryDraftsConflict } from './storage-query-merge-state.js';
+import { preserveQueryDraft, queryDraftsConflict } from './storage-query-merge-state.js';
+import { mergeQueryNotes } from '../shared/query-notes.js';
 
 export type QueryAliasSource = 'target' | 'nick-change';
 

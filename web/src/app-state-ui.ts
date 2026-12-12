@@ -169,6 +169,16 @@ export const reduceTransientAction = (
           : null,
       };
     case 'remove-messages':
+      if (action.cleared && action.bufferId) {
+        const id = action.bufferId;
+        return withChannelList({
+          historyLoadedByBufferId: { ...transient.historyLoadedByBufferId, [id]: true },
+          historyHasOlderByBufferId: { ...transient.historyHasOlderByBufferId, [id]: false },
+          historyHasNewerByBufferId: { ...transient.historyHasNewerByBufferId, [id]: false },
+          pinnedMessagesLoadedByBufferId: { ...transient.pinnedMessagesLoadedByBufferId, [id]: true },
+          messageFocusRequest: transient.messageFocusRequest?.bufferId === id ? null : transient.messageFocusRequest,
+        });
+      }
       return transient.messageFocusRequest
         && action.messageIds.includes(transient.messageFocusRequest.messageId)
         ? { ...withChannelList(), messageFocusRequest: null }

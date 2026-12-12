@@ -149,7 +149,7 @@ export class RuntimeHost {
           this.runtime.http.buffers.openQuery(networkId, target, peerIdentity),
         close: (bufferId) => this.runtime.http.buffers.close(bufferId),
         clearHistory: (bufferId) => this.runtime.http.buffers.clearHistory(bufferId),
-        markRead: (bufferId) => this.runtime.http.buffers.markRead(bufferId),
+        markRead: (bufferId, expected) => this.runtime.http.buffers.markRead(bufferId, expected),
         saveNotes: (bufferId, notes) => this.runtime.http.buffers.saveNotes(bufferId, notes),
         history: (bufferId, limit, beforeMessageId) =>
           this.runtime.http.buffers.history(bufferId, limit, beforeMessageId),

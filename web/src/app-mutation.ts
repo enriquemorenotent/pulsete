@@ -8,6 +8,7 @@ type MutationResult = {
 
 type AppMutationExecutorOptions<TResult, TValue> = {
   request(): Promise<TResult>;
+  signal?: AbortSignal;
   failureValue: TValue;
   mapResult?(result: TResult): TValue;
   onSuccess?(result: TResult): void;
@@ -38,6 +39,7 @@ export const createAppMutationExecutor = ({
   updateBanner,
 }: AppMutationExecutorParams) => async <TResult, TValue = TResult>({
   request,
+  signal,
   failureValue,
   mapResult,
   onSuccess,
@@ -48,6 +50,7 @@ export const createAppMutationExecutor = ({
 }: AppMutationExecutorOptions<TResult, TValue>): Promise<TValue> => {
   try {
     const result = await request();
+    if (signal?.aborted) return failureValue;
     applyServerMessages(readMutationMessages(result));
     onSuccess?.(result);
     const notice = typeof successMessage === 'function' ? successMessage(result) : successMessage;
@@ -56,6 +59,7 @@ export const createAppMutationExecutor = ({
     }
     return mapResult ? mapResult(result) : (result as TValue);
   } catch (error) {
+    if (signal?.aborted) return failureValue;
     updateBanner('error', formatError(error, errorMessage), errorOptions?.(error));
     return failureValue;
   }

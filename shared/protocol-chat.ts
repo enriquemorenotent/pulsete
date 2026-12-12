@@ -4,6 +4,7 @@ import { ircCloudAvatarIdValuePattern } from './irccloud-avatar.js';
 import { networkUserIdentitySchema } from './user-identity.js';
 
 export const historyWindowLimit = 250;
+export const globalConversationMessageLimit = historyWindowLimit * 20;
 export const historySearchLimit = 50;
 export const historySearchContextBefore = 2;
 export const historySearchContextAfter = 2;
@@ -161,6 +162,12 @@ export const bufferSchema = z.object({
   selfNickAliases: z.array(z.string()).default([]).optional(),
 });
 export type BufferState = z.infer<typeof bufferSchema>;
+
+export const readReceiptSchema = z.object({
+  unread: z.number().int().nonnegative(),
+  firstUnreadMessageId: z.string().nullable().optional(),
+});
+export type ReadReceipt = z.infer<typeof readReceiptSchema>;
 
 export const channelSchema = z.object({
   id: z.string(),

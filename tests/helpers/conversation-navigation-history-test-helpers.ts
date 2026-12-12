@@ -15,8 +15,16 @@ export class FakeHistory {
     return this.entries[this.index] ?? null;
   }
 
+  get canGoBack() {
+    return this.index > 0;
+  }
+
+  get canGoForward() {
+    return this.index + 1 < this.entries.length;
+  }
+
   back() {
-    if (this.index === 0) {
+    if (!this.canGoBack) {
       return;
     }
     this.index -= 1;
@@ -24,7 +32,7 @@ export class FakeHistory {
   }
 
   forward() {
-    if (this.index >= this.entries.length - 1) {
+    if (!this.canGoForward) {
       return;
     }
     this.index += 1;
@@ -45,7 +53,7 @@ export class DeferredPopStateHistory extends FakeHistory {
   pendingIndex: number | null = null;
 
   back() {
-    if (this.index === 0 || this.pendingIndex !== null) {
+    if (!this.canGoBack || this.pendingIndex !== null) {
       return;
     }
     this.pendingIndex = this.index - 1;
@@ -93,10 +101,12 @@ export const makeReadyState = (overrides: {
 export const attachHistory = (
   store: AppStoreApi,
   history = new FakeHistory(),
+  schedule: (callback: () => void) => void = callback => callback(),
 ) => {
   const controller = createConversationNavigationHistory({
     history,
-    schedule: (callback) => callback(),
+    navigation: history,
+    schedule,
     store,
   });
   const unsubscribe = store.subscribeActions(controller.handleStoreAction);

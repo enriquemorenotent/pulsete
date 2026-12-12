@@ -106,16 +106,8 @@ export const createConversationActions = ({
     executeMutation({
       request: () => api.clearBufferHistory(buffer.id),
       mapResult: () => true,
-      onSuccess: () => {
-        dispatch({
-          type: 'replace-message-window',
-          bufferId: buffer.id,
-          messages: [],
-          hasOlder: false,
-          hasNewer: false,
-        });
-        dispatch({ type: 'set-pinned-messages', bufferId: buffer.id, messages: [] });
-      },
+      // The revisioned removal event owns the reset. A late HTTP response
+      // must not delete messages that arrived after it over the socket.
       successMessage: 'Private-message history deleted',
       errorMessage: 'Failed to delete private-message history',
       failureValue: false,
@@ -144,9 +136,10 @@ export const createConversationActions = ({
     init,
   ) => api.loadHistory(bufferId, undefined, beforeMessageId, init);
 
-  const saveBufferNotes = async (buffer: BufferState, notes: string) =>
+  const saveBufferNotes = async (buffer: BufferState, notes: string, signal?: AbortSignal) =>
     executeMutation({
-      request: () => api.saveBufferNotes(buffer.id, notes),
+      signal,
+      request: () => api.saveBufferNotes(buffer.id, notes, signal),
       mapResult: (result) => result.buffer,
       successMessage: null,
       errorMessage: 'Failed to save notes',

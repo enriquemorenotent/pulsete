@@ -1,12 +1,12 @@
 import { z } from 'zod';
 import { badRequest } from './app-error.js';
-import { historyWindowLimit } from '../shared/protocol-chat.js';
+import { historyWindowLimit, readReceiptSchema } from '../shared/protocol-chat.js';
 import { networkUserIdentitySchema } from '../shared/user-identity.js';
 import {
   normalizeHistorySearchLimit,
   normalizeHistorySearchQuery,
 } from './http-history-search.js';
-import { decodeRouteParam, readJson, writeJson } from './http-utils.js';
+import { decodeRouteParam, networkJsonBodyLimitBytes, readJson, writeJson } from './http-utils.js';
 import { normalizeChannelTarget } from './irc-validate.js';
 import type { RouteArgs } from './http-types.js';
 import type { ServerResponse } from 'node:http';
@@ -52,14 +52,16 @@ export const handleBufferRoutes = async ({ req, res, pathname, url, context }: R
 
   const readMatch = pathname.match(/^\/api\/buffers\/([^/]+)\/read$/);
   if (readMatch && req.method === 'POST') {
-    writeJson(res, 200, context.buffers.markRead(decodeRouteParam(readMatch[1])));
+    const result = z.object({ expected: readReceiptSchema.optional() }).safeParse(await readJson(req));
+    if (!result.success) throw badRequest('Invalid read receipt');
+    writeJson(res, 200, context.buffers.markRead(decodeRouteParam(readMatch[1]), result.data.expected));
     return true;
   }
 
   const notesMatch = pathname.match(/^\/api\/buffers\/([^/]+)\/notes$/);
   if (notesMatch && req.method === 'PUT') {
     const bufferId = decodeRouteParam(notesMatch[1]);
-    const { notes } = readBufferNotes(await readJson(req));
+    const { notes } = readBufferNotes(await readJson(req, networkJsonBodyLimitBytes));
     writeJson(res, 200, context.buffers.saveNotes(bufferId, notes));
     return true;
   }

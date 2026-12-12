@@ -1,4 +1,6 @@
 import assert from 'node:assert/strict';
+import { readFileSync, readdirSync } from 'node:fs';
+import { dirname } from 'node:path';
 import test from 'node:test';
 import {
   applyStorageMigrations,
@@ -10,11 +12,48 @@ import {
   storageBootstrapSchemaVersion,
 } from '../server/storage-bootstrap-schema.js';
 import { openSqliteDatabase, type SqliteDb } from '../server/storage-sqlite.js';
+import { makeStorageFile, Storage } from './helpers/storage-test-helpers.js';
 
 const schema = (db: SqliteDb) => db.prepare(`
   SELECT type, name, sql FROM sqlite_master
   WHERE name NOT LIKE 'sqlite_%' ORDER BY type, name
 `).all();
+
+test('a future database is rejected before changing its journal, schema, files or data', () => {
+  const file = makeStorageFile();
+  const version = currentStorageSchemaVersion + 1;
+  const db = openSqliteDatabase(file);
+  try {
+    db.exec(`
+      CREATE TABLE newer_format (body TEXT);
+      INSERT INTO newer_format VALUES ('leave alone');
+      PRAGMA user_version = ${version};
+    `);
+    const before = schema(db);
+    for (const existedBeforeOpen of [true, false]) {
+      assert.throws(() => applyStorageMigrations(db, { existedBeforeOpen }), /Update Pulsete/);
+      assert.deepEqual(schema(db), before);
+      assert.equal(getStorageSchemaVersion(db), version);
+    }
+  } finally { db.close(); }
+  const before = readFileSync(file);
+  assert.throws(() => new Storage(file), new RegExp(`schema version ${version}`));
+  assert.deepEqual(readdirSync(dirname(file)), ['db.sqlite']);
+  assert.deepEqual(readFileSync(file), before);
+});
+
+test('export refuses to mislabel a database upgraded while open', () => {
+  const file = makeStorageFile();
+  const storage = new Storage(file);
+  const newer = openSqliteDatabase(file);
+  try {
+    newer.exec(`PRAGMA user_version = ${currentStorageSchemaVersion + 1}`);
+    assert.throws(() => storage.exportBackup({}), /Update Pulsete/);
+  } finally {
+    newer.close();
+    storage.close();
+  }
+});
 
 test('fresh setup and upgrades from the fixed baseline produce the same complete schema', () => {
   const fresh = openSqliteDatabase(':memory:');

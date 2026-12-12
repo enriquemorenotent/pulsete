@@ -48,6 +48,26 @@ test('buffer read emits updates and clears unread counts without auth', async ()
   }
 });
 
+test('a read receipt applies only to the same unread messages the editor displayed', async () => {
+  const context = await createHttpRuntimeContext();
+  try {
+    const network = context.storage.networks.upsert(createNetworkInput({ workspaceOpen: true }));
+    const query = context.storage.conversations.upsertQuery(network.id, 'alice');
+    const route = `/api/buffers/${query.id}/read`;
+    handleRuntimeEvent({ store: context.storage, publish: context.runtime.gateway.publish }, {
+      type: 'message', message: { id: 'new', networkId: network.id, target: 'alice', nick: 'alice',
+        body: 'hello', kind: 'line', self: false, ts: Date.now() },
+    });
+    const receipt = (unread: number, firstUnreadMessageId: string) =>
+      requestJson(context.port, 'POST', route, { expected: { unread, firstUnreadMessageId } });
+    assert.equal((await receipt(-1, 'new')).status, 400);
+    assert.equal((await receipt(1, 'previous')).status, 200);
+    assert.equal(context.storage.conversations.getBuffer(query.id)?.unread, 1);
+    assert.equal((await receipt(1, 'new')).status, 200);
+    assert.equal(context.storage.conversations.getBuffer(query.id)?.unread, 0);
+  } finally { await context.close(); }
+});
+
 test('history clamps invalid and oversized limits to the default window', async () => {
   const context = await createHttpRuntimeContext();
   const network = context.storage.networks.upsert(createNetworkInput());

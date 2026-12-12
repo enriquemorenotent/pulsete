@@ -31,6 +31,7 @@ if (shouldBuildDesktop) {
     ...commonOptions,
     entryPoints: {
       main: 'desktop/main.ts',
+      preload: 'desktop/preload.ts',
       'server-process-entry': 'desktop/server-process-entry.ts',
       'ai-assistant-embedding-worker': 'server/ai-assistant-embedding-worker.ts',
     },
