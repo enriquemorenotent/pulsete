@@ -70,6 +70,22 @@ test('channel list resets when the gateway drops, its network disconnects, or th
   assert.deepEqual(removed.transient.historyHasOlderByBufferId, {});
 });
 
+test('editing a network keeps its retry deadline and stopping clears it in every view', () => {
+  const network = makeNetwork({ id: 'network-1', workspaceOpen: true });
+  const initial = makeState({ domain: { networks: [network], phase: 'ready' } });
+  const offline = {
+    type: 'network-state' as const, networkId: network.id, phase: 'offline' as const, serverName: null,
+    nick: 'tester', capabilities: { offered: [], negotiated: [], pending: [] },
+  };
+  const waiting = reducer(initial, { ...offline, reconnectAt: 123456 });
+  const edited = reducer(waiting, { type: 'upsert-network', network: { ...network, name: 'Updated' } });
+  assert.equal(edited.domain.networkStates[network.id]?.reconnectAt, 123456);
+  const stopped = reducer(edited, offline);
+  assert.equal(stopped.domain.networkStates[network.id]?.reconnectAt, undefined);
+  const closed = reducer(edited, { type: 'upsert-network', network: { ...network, workspaceOpen: false } });
+  assert.equal(closed.domain.networkStates[network.id]?.reconnectAt, undefined);
+});
+
 test('presence updates match channel names case-insensitively', () => {
   const channel = {
     id: 'channel-1',

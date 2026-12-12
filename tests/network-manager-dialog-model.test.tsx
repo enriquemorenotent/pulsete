@@ -68,6 +68,13 @@ test('getNetworkManagerRowStatus keeps Online and Connecting visible independent
   assert.equal(getNetworkManagerRowStatus(null), null);
 });
 
+test('a waiting network has an active status and can be retried immediately', () => {
+  const runtime = { phase: 'offline', serverName: null, nick: 'sofia', reconnectAt: 123456 } as const;
+  assert.equal(getNetworkManagerRowStatus(runtime), 'connecting');
+  assert.equal(getNetworkManagerStatusLabel(runtime), 'Retrying');
+  assert.deepEqual(getNetworkManagerConnectButtonState(makeNetwork(), runtime), { label: 'Retry now', disabled: false });
+});
+
 test('network manager detail helpers produce scan-friendly UI copy', () => {
   const network = makeNetwork({
     name: 'Libera.Chat',

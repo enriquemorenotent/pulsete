@@ -1,5 +1,5 @@
 import type { ChannelListEntry, ChannelUserState, NetworkRuntimeState, PresenceStatus } from '../shared/protocol-chat.js';
-import { snapshotIrcCapabilities } from './irc-capabilities.js';
+import { snapshotIrcState } from './irc-emit.js';
 import * as lifecycle from './irc-connection-lifecycle.js';
 import * as io from './irc-connection-io.js';
 import * as commands from './irc-commands.js';
@@ -49,24 +49,12 @@ export class IrcConnection implements IrcConnectionState {
   }
 
   get state(): NetworkRuntimeState {
-    const phase: NetworkRuntimeState['phase'] = this.lifecycle.connected
-      ? 'connected'
-      : this.lifecycle.socket
-        ? 'connecting'
-        : 'offline';
-    return {
-      phase,
-      ...(this.lifecycle.historyRecovery ? { historyRecovery: this.lifecycle.historyRecovery } : {}),
-      serverName: this.lifecycle.serverName,
-      ...(this.lifecycle.vpnServer ? { vpnServer: this.lifecycle.vpnServer } : {}),
-      nick: this.lifecycle.currentNick,
-      capabilities: snapshotIrcCapabilities(this.lifecycle.capabilities),
-      ...(this.lifecycle.serverSupport.received ? { serverRules: this.lifecycle.serverSupport.rules } : {}),
-    };
+    return snapshotIrcState(this);
   }
 
   beginLogin() { lifecycle.beginLogin(this); }
-  connect(resetRetryBudget = true) { lifecycle.connect(this, resetRetryBudget); }
+  connect(resetBackoff = true) { lifecycle.connect(this, resetBackoff); }
+  networkAvailable() { lifecycle.networkAvailable(this); }
   disconnect(raw?: string) { lifecycle.disconnect(this, raw); }
   dispose() { lifecycle.dispose(this); }
   updateProfile(profile: RuntimeNetworkProfile) { lifecycle.updateProfile(this, profile); }

@@ -28,6 +28,7 @@ export type RuntimeEvent =
       type: 'state';
       networkId: string;
       phase: NetworkRuntimeState['phase'];
+      reconnectAt?: number;
       historyRecovery?: NetworkRuntimeState['historyRecovery'];
       serverName: string | null;
       vpnServer?: string;
@@ -97,7 +98,7 @@ export type IrcConnectionData = {
 export type IrcConnectionMethods = {
   readonly state: NetworkRuntimeState;
   beginLogin(): void;
-  connect(resetRetryBudget?: boolean): void;
+  connect(resetBackoff?: boolean): void;
   disconnect(raw?: string): void;
   dispose(): void;
   updateProfile(profile: RuntimeNetworkProfile): void;

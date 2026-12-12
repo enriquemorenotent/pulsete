@@ -83,7 +83,7 @@ export class RuntimeIrcService {
       }
     }
     if (parsed?.name === 'quit') {
-      connection.lifecycle.socket
+      connection.lifecycle.socket || connection.lifecycle.reconnectTimer
         ? connection.disconnect(normalizedRaw.trim())
         : connection.sendRaw(normalizedRaw, replyTarget);
       return;

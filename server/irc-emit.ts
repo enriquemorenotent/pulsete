@@ -1,6 +1,6 @@
 import type { IrcEventContext, IrcStateContext } from './irc-contexts.js';
 import type { RuntimeEvent } from './irc-types.js';
-import type { ChannelUserState, PresenceStatus } from '../shared/protocol-chat.js';
+import type { ChannelUserState, NetworkRuntimeState, PresenceStatus } from '../shared/protocol-chat.js';
 import type { MessageInput } from './storage-types.js';
 import { snapshotIrcCapabilities } from './irc-capabilities.js';
 
@@ -25,6 +25,11 @@ export const emitStatus = (
   });
 };
 
+// Progress goes into permanent server history. The countdown covers subsequent retries.
+export const emitConnectionProgress = (connection: IrcStateContext, message: string) => {
+  if (connection.lifecycle.reconnectAttempts <= 1) emitStatus(connection, message);
+};
+
 export const emitSendFailure = (
   connection: IrcEventContext,
   input: {
@@ -46,18 +51,24 @@ export const emitSendFailure = (
   });
 };
 
-export const emitState = (connection: IrcStateContext) => {
-  const { lifecycle } = connection;
-  emitEvent(connection, {
-    type: 'state',
-    networkId: connection.profile.id,
+export const snapshotIrcState = ({ lifecycle }: IrcStateContext) => {
+  return {
     phase: lifecycle.connected ? 'connected' : lifecycle.socket ? 'connecting' : 'offline',
+    ...(lifecycle.reconnectAt !== undefined ? { reconnectAt: lifecycle.reconnectAt } : {}),
     ...(lifecycle.historyRecovery ? { historyRecovery: lifecycle.historyRecovery } : {}),
     serverName: lifecycle.serverName,
-      ...(lifecycle.vpnServer ? { vpnServer: lifecycle.vpnServer } : {}),
+    ...(lifecycle.vpnServer ? { vpnServer: lifecycle.vpnServer } : {}),
     nick: lifecycle.currentNick,
     capabilities: snapshotIrcCapabilities(lifecycle.capabilities),
     ...(lifecycle.serverSupport.received ? { serverRules: lifecycle.serverSupport.rules } : {}),
+  } satisfies NetworkRuntimeState;
+};
+
+export const emitState = (connection: IrcStateContext) => {
+  emitEvent(connection, {
+    type: 'state',
+    networkId: connection.profile.id,
+    ...snapshotIrcState(connection),
   });
 };
 

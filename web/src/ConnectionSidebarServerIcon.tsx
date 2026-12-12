@@ -61,7 +61,7 @@ export const serverIconTone = (runtime: NetworkRuntimeState | null) => {
   if (runtime?.phase === 'connected') {
     return 'text-emerald-400';
   }
-  if (runtime?.phase === 'connecting') {
+  if (runtime?.phase === 'connecting' || runtime?.reconnectAt !== undefined) {
     return 'text-amber-300';
   }
   return 'text-zinc-500';

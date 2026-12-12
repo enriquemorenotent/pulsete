@@ -21,6 +21,8 @@ process.parentPort.on('message', async ({ data }) => {
       starting = true;
       server = await startPulseteServer(data.options, pickDccFile);
       process.parentPort.postMessage({ type: 'ready', url: server.url, clientUrl: server.clientUrl });
+    } else if (data?.type === 'network-available') {
+      server?.networkAvailable();
     } else if (data?.type === 'close') {
       for (const resolve of dialogs.values()) resolve(null);
       dialogs.clear();

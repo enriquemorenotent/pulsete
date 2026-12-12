@@ -160,13 +160,13 @@ test('server notice status events stay in the server buffer without banner notif
     {
       type: 'status',
       networkId: network.id,
-      message: 'Reconnecting (1/3)',
+      message: 'Reconnecting automatically',
       kind: 'notice',
     }
   );
 
   const appended = storage.conversations.listMessages(network.id, 'server', 5);
-  assert.equal(appended[0]?.body, 'Reconnecting (1/3)');
+  assert.equal(appended[0]?.body, 'Reconnecting automatically');
   assert.equal(appended[0]?.kind, 'notice');
   assert.ok(sent.some((message) => message.type === 'message.append'));
   assert.ok(!sent.some((message) => message.type === 'notice' || message.type === 'error'));

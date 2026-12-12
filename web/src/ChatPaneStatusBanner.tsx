@@ -1,3 +1,4 @@
+import { useEffect, useState, type ReactNode } from 'react';
 import { Button } from '@/components/ui/button.js';
 import { cn } from '@/lib/utils.js';
 import { resolveChatPaneStatusBanner } from './chat-pane-status.js';
@@ -10,6 +11,7 @@ type ChatPaneStatusBannerProps = {
   workspace: WorkspaceView;
   mutedQueryNick?: string | null;
   onReconnectNetwork?: () => Promise<boolean>;
+  onStopReconnect?: () => Promise<boolean>;
   onRejoinChannel: (channel: string) => void;
 };
 
@@ -32,7 +34,11 @@ export function ChatPaneStatusBanner(props: ChatPaneStatusBannerProps) {
         <StatusStrip
           tone={banner.tone}
           title={banner.title}
-          body={banner.body}
+          body={typeof banner.body === 'string'
+            ? banner.body
+            : <RetryCountdown key={banner.body.reconnectAt} reconnectAt={banner.body.reconnectAt} />}
+          onStop={props.workspace.selectedRuntime?.phase === 'connecting' || typeof banner.body !== 'string'
+            ? props.onStopReconnect : undefined}
           actionLabel={banner.action?.label}
           onAction={() => {
             if (!banner.action) {
@@ -50,12 +56,33 @@ export function ChatPaneStatusBanner(props: ChatPaneStatusBannerProps) {
   );
 }
 
+function RetryCountdown({ reconnectAt }: { reconnectAt: number }) {
+  const [seconds, setSeconds] = useState(() => Math.ceil((reconnectAt - Date.now()) / 1000));
+  useEffect(() => {
+    let timer: number | undefined;
+    const tick = () => {
+      const remaining = reconnectAt - Date.now();
+      setSeconds(Math.ceil(remaining / 1000));
+      if (remaining > 0) timer = window.setTimeout(tick, remaining % 1000 || 1000);
+    };
+    tick();
+    return () => window.clearTimeout(timer);
+  }, [reconnectAt]);
+
+  return (
+    <span role="timer" aria-live="off" className="tabular-nums">
+      {seconds > 0 ? `Retrying in ${seconds}s` : 'Retrying now…'}
+    </span>
+  );
+}
+
 function StatusStrip(props: {
   tone: 'muted' | 'warning';
   title: string;
-  body: string;
+  body: ReactNode;
   actionLabel?: string;
   onAction?: () => void;
+  onStop?: () => Promise<boolean>;
 }) {
   return (
     <div
@@ -90,15 +117,19 @@ function StatusStrip(props: {
           {props.body}
         </p>
       </div>
-      {props.actionLabel && props.onAction ? (
-        <Button
-          variant="ghost"
-          size="sm"
-          className={statusActionClassName}
-          onClick={props.onAction}
-        >
-          {props.actionLabel}
-        </Button>
+      {props.onStop || (props.actionLabel && props.onAction) ? (
+        <div className="flex shrink-0 items-center gap-2">
+          {props.actionLabel && props.onAction ? (
+            <Button variant="ghost" size="sm" className={statusActionClassName} onClick={props.onAction}>
+              {props.actionLabel}
+            </Button>
+          ) : null}
+          {props.onStop ? (
+            <Button variant="ghost" size="sm" className="h-9 border border-amber-300/30 px-4 text-amber-200 hover:bg-amber-300/10" onClick={props.onStop}>
+              Stop
+            </Button>
+          ) : null}
+        </div>
       ) : null}
     </div>
   );

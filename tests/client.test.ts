@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { getEventListeners } from 'node:events';
 import test from 'node:test';
 import { api, connectSocket } from '../web/src/client.js';
 import { GatewaySocketClosedError, gatewaySocketClosedMessage, getGatewayReconnectDelayMs } from '../web/src/gateway.js';
@@ -62,9 +63,9 @@ const installFakeWebSocket = () => {
   const originalWebSocket = globalThis.WebSocket;
   FakeWebSocket.instances = [];
   Object.assign(globalThis, {
-    window: {
+    window: Object.assign(new EventTarget(), {
       location: { protocol: 'http:', host: 'example.test' },
-    },
+    }),
     WebSocket: FakeWebSocket,
   });
   return () => {
@@ -131,12 +132,14 @@ test('connectSocket forwards websocket events through the wrapper', () => {
 
     socket.readyState = FakeWebSocket.OPEN;
     socket.emit('open', new Event('open'));
+    assert.equal(getEventListeners(window, 'online').length, 1);
     handle.send({ type: 'network.connect', networkId: 'net-1' });
     socket.emit('message', {
       data: JSON.stringify({ type: 'notice', networkId: null, message: 'hello' }),
     } as MessageEvent);
     handle.close();
 
+    assert.equal(getEventListeners(window, 'online').length, 0);
     assert.equal(openCalls, 1);
     assert.equal(closeCalls, 1);
     assert.equal(instrumentedOpenCalls, 1);

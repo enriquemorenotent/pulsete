@@ -9,12 +9,13 @@ import { clearIrcHeartbeat } from './irc-connection-heartbeat.js';
 export const formatConnectionFailure = (connection: IrcLifecycleContext, detail: string) =>
   `Unable to connect to ${connection.profile.host}:${connection.profile.port} (${detail})`;
 
-export const prepareConnectAttempt = (connection: IrcConnectContext, resetRetryBudget: boolean) => {
+export const prepareConnectAttempt = (connection: IrcConnectContext, resetBackoff: boolean) => {
   clearReconnectTimer(connection);
   clearIrcHeartbeat(connection);
   connection.lifecycle.manualDisconnect = false;
-  if (resetRetryBudget) {
+  if (resetBackoff) {
     connection.lifecycle.reconnectAttempts = 0;
+    connection.lifecycle.reportedFailure = undefined;
   }
   connection.friendPresence.enabled = true;
   connection.lifecycle.lastFailureMessage = null;
@@ -27,6 +28,7 @@ export const applyOpenedSocketTransition = (
   clearReconnectTimer(connection);
   clearIrcHeartbeat(connection);
   connection.lifecycle.manualDisconnect = false;
+  connection.lifecycle.reconnectBlocked = false;
   connection.lifecycle.lastFailureMessage = null;
   connection.lifecycle.socket = socket;
 };
@@ -41,6 +43,8 @@ export const applyRegisteredTransition = (
   clearConnectDeadlineTimer(connection);
   lifecycle.serverName = serverName ?? connection.profile.host;
   lifecycle.reconnectAttempts = 0;
+  lifecycle.reportedFailure = undefined;
+  lifecycle.reconnectBlocked = false;
   lifecycle.currentNick = nick ?? connection.profile.nick;
 };
 
@@ -52,6 +56,8 @@ export const applyOfflineTransition = (
     clearPendingNick?: boolean;
   }
 ) => {
+  // Invalidate callbacks before shutting down a transport that can emit close synchronously.
+  connection.lifecycle.socket = null;
   connection.lifecycle.stopAccountMedia?.();
   connection.lifecycle.stopAccountMedia = undefined;
   connection.lifecycle.stopVpnTunnel?.();
@@ -60,11 +66,11 @@ export const applyOfflineTransition = (
   clearConnectDeadlineTimer(connection);
   clearReconnectTimer(connection);
   clearIrcHeartbeat(connection);
-  connection.lifecycle.socket = null;
   resetRuntimeSessionState(connection);
   applyOfflineLifecycleState(connection);
   connection.lifecycle.manualDisconnect = options.manualDisconnect;
   connection.lifecycle.reconnectAttempts = options.reconnectAttempts;
+  if (options.manualDisconnect || options.clearPendingNick) connection.lifecycle.reportedFailure = undefined;
   if (options.clearPendingNick) {
     connection.replyTracker.setPendingNick(null);
   }

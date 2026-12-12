@@ -4,6 +4,7 @@ import type { IrcHeartbeatState, IrcSocket } from './irc-state-types.js';
 
 const defaultHeartbeatIdleMs = 120_000;
 const defaultHeartbeatTimeoutMs = 30_000;
+const resumeProbeTimeoutMs = 10_000;
 
 type IrcHeartbeatOptions = {
   idleMs?: number;
@@ -57,7 +58,15 @@ const scheduleIdleProbe = (connection: IrcLifecycleContext) => {
   heartbeat.timer.unref?.();
 };
 
-const sendHeartbeatProbe = (connection: IrcLifecycleContext, socket: IrcSocket) => {
+// A socket may still look connected after the computer wakes up.
+export const probeIrcHeartbeat = (connection: IrcLifecycleContext) => {
+  const { heartbeat, socket, connected } = connection.lifecycle;
+  if (!connected || !socket || heartbeat.awaitingActivity) return;
+  clearIrcHeartbeat(connection);
+  sendHeartbeatProbe(connection, socket, Math.min(heartbeat.timeoutMs, resumeProbeTimeoutMs));
+};
+
+const sendHeartbeatProbe = (connection: IrcLifecycleContext, socket: IrcSocket, timeoutMs = connection.lifecycle.heartbeat.timeoutMs) => {
   const { heartbeat } = connection.lifecycle;
   if (connection.lifecycle.socket !== socket || !connection.lifecycle.connected) {
     return;
@@ -77,7 +86,7 @@ const sendHeartbeatProbe = (connection: IrcLifecycleContext, socket: IrcSocket) 
     ) {
       failHeartbeat(connection, socket, 'Connection heartbeat timed out');
     }
-  }, heartbeat.timeoutMs);
+  }, timeoutMs);
   heartbeat.timer.unref?.();
 };
 

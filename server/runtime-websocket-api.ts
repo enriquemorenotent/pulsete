@@ -39,6 +39,9 @@ const dispatchRuntimeClientMessage = (
   dispatcher: RuntimeClientMessageDispatcher
 ) => {
   switch (message.type) {
+    case 'network.available':
+      dispatcher.sessions.networkAvailable();
+      return;
     case 'network.connect':
       dispatcher.http.networks.connect(message.networkId);
       return;

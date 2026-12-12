@@ -35,6 +35,10 @@ export class RuntimeHost {
     return this.storage;
   }
 
+  networkAvailable() {
+    this.runtime.sessions.networkAvailable();
+  }
+
   close() {
     this.runtime.gateway.close();
     this.storage.close();

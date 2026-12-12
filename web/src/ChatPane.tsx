@@ -89,6 +89,7 @@ export type ChatPaneProps = {
   onOpenParticipantQuery?: (nick: string, identity?: NetworkUserIdentity | null) => void;
   onOpenChannelList: () => void;
   onReconnectNetwork?: () => Promise<boolean>;
+  onStopReconnect?: () => Promise<boolean>;
 };
 
 export const ChatPane = memo(function ChatPane(props: ChatPaneProps) {
@@ -169,6 +170,7 @@ export const ChatPane = memo(function ChatPane(props: ChatPaneProps) {
         workspace={props.workspace}
         mutedQueryNick={props.mutedQueryNick}
         onReconnectNetwork={props.onReconnectNetwork}
+        onStopReconnect={props.onStopReconnect}
         onRejoinChannel={props.onOpenMentionedChannel}
       />
       <ChatPaneMessageList
@@ -211,6 +213,8 @@ export const ChatPane = memo(function ChatPane(props: ChatPaneProps) {
           placeholder={props.workspace.composerPlaceholder}
           disabledPlaceholder={props.workspace.selectedRuntime?.phase === 'connected'
             ? 'Join this channel to send messages'
+            : props.workspace.selectedRuntime?.reconnectAt !== undefined
+              ? 'Waiting to reconnect…'
             : props.workspace.selectedRuntime?.phase === 'connecting'
               ? 'Connecting… Your history stays available'
               : isServerBuffer ? 'Reconnect to run commands' : 'Reconnect to send messages'}

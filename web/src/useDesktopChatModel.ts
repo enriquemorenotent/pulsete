@@ -202,6 +202,7 @@ export function useDesktopChatModel({
         : undefined,
       onOpenChannelList: actions.openChannelList,
       onReconnectNetwork: selectedNetwork ? () => actions.reconnectNetwork(selectedNetwork) : undefined,
+      onStopReconnect: selectedNetwork ? () => actions.disconnectNetwork(selectedNetwork.id) : undefined,
       onCloseChannel: actions.closeChannel,
       onCloseBuffer: actions.closeBuffer,
     }),

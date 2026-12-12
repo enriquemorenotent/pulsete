@@ -18,6 +18,7 @@ export type PulseteServerOptions = AppPathInput & {
 
 export type PulseteServerHandle = {
   clientUrl: string;
+  networkAvailable: () => void;
   close: () => Promise<void>;
   host: string;
   port: number;
@@ -54,6 +55,9 @@ export const startPulseteServer = async (options: PulseteServerOptions = {}, pic
     host: listenHost,
     port,
     url,
+    networkAvailable: () => {
+      if (!closed) runtimeHost.networkAvailable();
+    },
     close: async () => {
       if (closed) {
         return;

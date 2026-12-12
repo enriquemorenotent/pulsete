@@ -130,6 +130,9 @@ export const WorkspaceRightSidebar = memo(function WorkspaceRightSidebar(props: 
     return null;
   }
 
+  const runtime = props.workspace.selectedRuntime;
+  const retrying = runtime?.reconnectAt !== undefined;
+  const connected = runtime?.phase === 'connected';
   return (
     <RightSidebarTabs
       key={props.workspace.selectedBuffer.id}
@@ -159,9 +162,17 @@ export const WorkspaceRightSidebar = memo(function WorkspaceRightSidebar(props: 
             /> : (
               <div className="flex h-full flex-col items-center justify-center gap-4 px-6 text-center">
                 <Users className="size-12 text-muted-foreground" strokeWidth={1.5} aria-hidden />
-                <h3 className="text-base font-semibold">Members are unavailable {props.workspace.selectedRuntime?.phase === 'connected' ? 'until you join' : 'offline'}</h3>
-                <p className="text-sm leading-6 text-muted-foreground">{props.workspace.selectedRuntime?.phase === 'connected' ? 'Join this channel to see who is here.' : 'Your conversation history is still here. Reconnect to see channel members.'}</p>
-                {props.workspace.selectedRuntime?.phase !== 'connected' && props.onReconnectNetwork ? <Button variant="outline" onClick={() => void props.onReconnectNetwork?.()} disabled={props.workspace.selectedRuntime?.phase === 'connecting'}>{props.workspace.selectedRuntime?.phase === 'connecting' ? 'Connecting…' : 'Reconnect'}</Button> : null}
+                <h3 className="text-base font-semibold">Members are unavailable {connected ? 'until you join' : 'offline'}</h3>
+                <p className="text-sm leading-6 text-muted-foreground">
+                  {connected ? 'Join this channel to see who is here.'
+                    : retrying ? 'The member list will return when Pulsete rejoins this channel.'
+                    : 'Your conversation history is still here. Reconnect to see channel members.'}
+                </p>
+                {!connected && !retrying && props.onReconnectNetwork ? (
+                  <Button variant="outline" onClick={() => void props.onReconnectNetwork?.()} disabled={runtime?.phase === 'connecting'}>
+                    {runtime?.phase === 'connecting' ? 'Connecting…' : 'Reconnect'}
+                  </Button>
+                ) : null}
               </div>
             )
           ),

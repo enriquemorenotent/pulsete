@@ -126,6 +126,7 @@ export type Action =
   | { type: 'update-presence'; networkId: string; channel: string; users: ChannelUserState[] }
   | {
       type: 'network-state';
+      reconnectAt?: number;
       historyRecovery?: NetworkRuntimeState['historyRecovery'];
       networkId: string;
       phase: NetworkRuntimeState['phase'];

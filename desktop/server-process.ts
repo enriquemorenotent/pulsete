@@ -6,6 +6,7 @@ import type { PulseteServerOptions } from '../server/server-app.js';
 export type DesktopServer = {
   url: string;
   clientUrl: string;
+  networkAvailable: () => void;
   close: () => Promise<void>;
 };
 
@@ -44,6 +45,9 @@ export const startDesktopServer = (options: PulseteServerOptions, onExit: () => 
       resolve({
         url: message.url,
         clientUrl: message.clientUrl,
+        networkAvailable: () => {
+          if (!exited && !closing) child.postMessage({ type: 'network-available' });
+        },
         close: () => {
           if (exited) return Promise.resolve();
           if (!closePromise) {

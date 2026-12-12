@@ -14,7 +14,7 @@ export type ChatPaneStatusAction =
 export type ChatPaneStatusBannerState = {
   tone: 'muted' | 'warning';
   title: string;
-  body: string;
+  body: string | { reconnectAt: number };
   action?: ChatPaneStatusAction;
 };
 
@@ -27,6 +27,16 @@ export const resolveChatPaneStatusBanner = (
     (workspace.selectedBuffer?.kind === 'channel'
       ? workspace.selectedBuffer.target
       : null);
+
+  const reconnectAt = workspace.selectedRuntime?.reconnectAt;
+  if (phase === 'offline' && reconnectAt !== undefined && workspace.selectedNetwork) {
+    return {
+      tone: 'warning',
+      title: 'Offline',
+      body: { reconnectAt },
+      action: { kind: 'reconnect', label: 'Retry now' },
+    };
+  }
 
   if (workspace.mode === 'channel-pending') {
     if (phase === 'connected') {

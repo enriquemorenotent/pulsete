@@ -35,7 +35,7 @@ export const handleRegistrationAuthLine = (connection: IrcRegistrationContext, c
   if (saslSuccessCommands.has(command)) {
     return handleSaslSuccess(connection, command, params);
   }
-  return saslFailureCommands.has(command) ? handleSaslFailure(connection, params) : false;
+  return saslFailureCommands.has(command) ? handleSaslFailure(connection, command, params) : false;
 };
 
 export const buildServerPassLines = (profile: RuntimeNetworkProfile) =>
@@ -192,10 +192,13 @@ const handleSaslSuccess = (connection: IrcRegistrationContext, command: string, 
   return true;
 };
 
-const handleSaslFailure = (connection: IrcRegistrationContext, params: string[]) => {
+const handleSaslFailure = (connection: IrcRegistrationContext, command: string, params: string[]) => {
   const { sasl } = connection.lifecycle;
   if (sasl.phase === 'idle' || sasl.phase === 'completed') {
     return false;
+  }
+  if (!connection.lifecycle.connected && (command === '904' || command === '905')) {
+    connection.lifecycle.reconnectBlocked = true;
   }
   emitStatus(connection, params.at(-1) || 'SASL authentication failed', 'error');
   finishSaslNegotiation(connection);

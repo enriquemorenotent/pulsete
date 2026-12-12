@@ -93,6 +93,7 @@ export type ChatActionSet = Pick<
   | 'closeBuffer'
   | 'closeChannel'
   | 'closeChannelList'
+  | 'disconnectNetwork'
   | 'downloadBufferHistory'
   | 'joinChannelFromList'
   | 'openChannelList'

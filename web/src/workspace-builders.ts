@@ -101,6 +101,7 @@ const buildPendingChannelWorkspace = (resolved: ResolvedWorkspace): WorkspaceVie
   });
 
 const buildOfflineWorkspace = (resolved: ResolvedWorkspace): WorkspaceView => {
+  const waiting = resolved.selectedRuntime?.reconnectAt !== undefined;
   if (resolved.activeBuffer?.kind === 'channel') {
     return createWorkspace(resolved, {
       mode: 'channel-offline',
@@ -109,7 +110,7 @@ const buildOfflineWorkspace = (resolved: ResolvedWorkspace): WorkspaceView => {
       composerMode: 'normal',
       composerDisabled: true,
       composerPlaceholder: `Message ${resolved.selectedChannel?.name ?? resolved.activeBuffer.target} or /command`,
-      emptyBody: getReadOnlyEmptyBody('channel', 'offline'),
+      emptyBody: getReadOnlyEmptyBody('channel', waiting ? 'connecting' : 'offline'),
     });
   }
   if (resolved.activeBuffer?.kind === 'query') {
@@ -120,7 +121,7 @@ const buildOfflineWorkspace = (resolved: ResolvedWorkspace): WorkspaceView => {
       composerMode: 'normal',
       composerDisabled: true,
       composerPlaceholder: `Message ${resolved.activeBuffer.target} or /command`,
-      emptyBody: getReadOnlyEmptyBody('query', 'offline'),
+      emptyBody: getReadOnlyEmptyBody('query', waiting ? 'connecting' : 'offline'),
     });
   }
   return createWorkspace(resolved, {
@@ -130,7 +131,7 @@ const buildOfflineWorkspace = (resolved: ResolvedWorkspace): WorkspaceView => {
     composerMode: 'commands',
     composerDisabled: true,
     composerPlaceholder: 'Use /join #channel or another /command',
-    emptyBody: 'Reconnect to restore channels and private messages.',
+    emptyBody: waiting ? 'Waiting to reconnect.' : 'Reconnect to restore channels and private messages.',
   });
 };
 

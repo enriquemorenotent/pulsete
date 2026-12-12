@@ -77,6 +77,7 @@ export const reduceRuntimeDomain = (
               ...domain.networkStates,
               [action.network.id]: {
                 phase: runtime?.phase ?? 'offline',
+                ...(action.network.workspaceOpen && runtime?.reconnectAt !== undefined ? { reconnectAt: runtime.reconnectAt } : {}),
                 serverName: runtime?.serverName ?? null,
                 nick: action.network.nick,
                 capabilities: runtime?.capabilities ?? emptyNetworkRuntimeCapabilities(),
@@ -119,9 +120,10 @@ export const reduceRuntimeDomain = (
           ...domain.networkStates,
           [action.networkId]: {
             phase: action.phase,
+            ...(action.reconnectAt !== undefined ? { reconnectAt: action.reconnectAt } : {}),
             ...(action.historyRecovery ? { historyRecovery: action.historyRecovery } : {}),
             serverName: action.serverName,
-      ...(action.vpnServer ? { vpnServer: action.vpnServer } : {}),
+            ...(action.vpnServer ? { vpnServer: action.vpnServer } : {}),
             nick: action.nick,
             capabilities: action.capabilities,
             ...((action.serverRules ?? domain.networkStates[action.networkId]?.serverRules) ? { serverRules: action.serverRules ?? domain.networkStates[action.networkId]?.serverRules } : {}),

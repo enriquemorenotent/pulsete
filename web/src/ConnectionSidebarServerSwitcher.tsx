@@ -10,7 +10,7 @@ import { resolveBufferActivityState } from './transcript/unread-state.js';
 import { ConnectionSidebarFriends } from './ConnectionSidebarFriends.js';
 import { ConnectionSidebarNetworkSection } from './ConnectionSidebarNetworkSection.js';
 import { ConnectionSidebarAccountMenu } from './ConnectionSidebarAccountMenu.js';
-import type { SidebarConnectionView } from './connection-sidebar-view.js';
+import { connectionControl, type SidebarConnectionView } from './connection-sidebar-view.js';
 import type { ConnectionSidebarProps } from './connection-sidebar-types.js';
 import { useWatchlistHeight } from './use-watchlist-height.js';
 
@@ -116,8 +116,7 @@ function ServerSwitcherHeader(props: {
 }) {
   const phase = props.connection.runtime?.phase ?? 'offline';
   const serverImage = props.showMedia === false ? null : resolveNetworkServerImage(props.connection.network, props.externalAvatarsEnabled === true);
-  const actionLabel = phase === 'connected' ? 'Disconnect' : phase === 'connecting' ? 'Cancel connection' : 'Connect';
-  const statusLabel = phase === 'connected' ? 'Connected' : phase === 'connecting' ? 'Connecting' : 'Offline';
+  const control = connectionControl(props.connection.runtime);
   return (
     <header ref={props.headerRef} className="flex shrink-0 items-center gap-2 px-4 py-2.5">
       <button
@@ -125,7 +124,7 @@ function ServerSwitcherHeader(props: {
         className="min-w-0 flex-1 rounded-sm text-left outline-none focus-visible:ring-1 focus-visible:ring-primary/45"
         onClick={() => props.onSelectNetwork(props.connection.network)}
         aria-label={`Open ${props.connection.labelParts.name}`}
-        aria-description={`${statusLabel} as ${props.connection.labelParts.nick}`}
+        aria-description={`${control.status} as ${props.connection.labelParts.nick}`}
         title="Open server"
       >
         <span className="block truncate text-[13px] font-semibold text-foreground/90">{props.connection.labelParts.name}</span>
@@ -133,12 +132,12 @@ function ServerSwitcherHeader(props: {
       <div className="flex shrink-0 items-center gap-0.5">
         <button
           type="button"
-          className={cn('flex size-7 items-center justify-center rounded-md outline-none hover:bg-white/5 focus-visible:ring-1 focus-visible:ring-primary/45', phase === 'connected' ? 'text-muted-foreground hover:text-foreground' : phase === 'connecting' ? 'text-amber-300' : 'text-primary hover:text-primary/80')}
-          onClick={() => phase === 'connected' || phase === 'connecting' ? props.onDisconnectNetwork(props.connection.network.id) : props.onReconnectNetwork(props.connection.network)}
-          aria-label={`${actionLabel} ${props.connection.labelParts.name}`}
-          title={actionLabel}
+          className={cn('flex size-7 items-center justify-center rounded-md outline-none hover:bg-white/5 focus-visible:ring-1 focus-visible:ring-primary/45', phase === 'connected' ? 'text-muted-foreground hover:text-foreground' : control.kind === 'cancel' ? 'text-amber-300' : 'text-primary hover:text-primary/80')}
+          onClick={() => control.kind !== 'connect' ? props.onDisconnectNetwork(props.connection.network.id) : props.onReconnectNetwork(props.connection.network)}
+          aria-label={`${control.label} ${props.connection.labelParts.name}`}
+          title={control.label}
         >
-          {phase === 'connecting' ? <X className="size-3.5" /> : phase === 'connected' ? <Unplug className="size-3.5" /> : <Plug className="size-3.5" />}
+          {control.kind === 'cancel' ? <X className="size-3.5" /> : phase === 'connected' ? <Unplug className="size-3.5" /> : <Plug className="size-3.5" />}
         </button>
         <ConnectionSidebarAccountMenu
           key={props.connection.network.id}
@@ -166,7 +165,7 @@ function ServerSwitcherButton(props: {
   const { name } = props.connection.labelParts;
   const initials = [...name].slice(0, 2).join('').toUpperCase();
   const phase = props.connection.runtime?.phase ?? 'offline';
-  const statusLabel = phase === 'connected' ? 'Connected' : phase === 'connecting' ? 'Connecting' : 'Offline';
+  const control = connectionControl(props.connection.runtime);
   const serverImage = props.showMedia === false ? null : resolveNetworkServerImage(props.connection.network, props.externalAvatarsEnabled === true);
   return (
     <AccountMediaProvider network={props.connection.network} runtime={props.connection.runtime}>
@@ -179,8 +178,8 @@ function ServerSwitcherButton(props: {
         )}
         onClick={props.onSelect}
         aria-label={`Open ${name}${activity.hasUnread ? ' (unread)' : ''}`}
-        aria-description={[statusLabel, connectionRouteLabel(props.connection.network, phase, props.connection.runtime?.vpnServer)].filter(Boolean).join(' · ')}
-        title={`${name} · ${statusLabel}`}
+        aria-description={[control.status, connectionRouteLabel(props.connection.network, phase, props.connection.runtime?.vpnServer)].filter(Boolean).join(' · ')}
+        title={`${name} · ${control.status}`}
         aria-pressed={props.active}
       >
         <span aria-hidden className={cn(
@@ -188,7 +187,7 @@ function ServerSwitcherButton(props: {
           props.active ? 'border-primary/60 bg-primary/20 text-primary' : 'border-border bg-secondary text-foreground',
         )}>
           {serverImage ? <ConnectionSidebarServerIcon networkId={props.connection.network.id} className="absolute inset-0 size-full" iconUrl={serverImage.url} runtime={props.connection.runtime} fallbackLabel={initials} /> : initials}
-          <span className={cn('absolute bottom-1 right-1 size-1.5 rounded-full ring-2 ring-background', phase === 'connected' ? 'bg-emerald-300' : phase === 'connecting' ? 'bg-amber-300' : 'bg-slate-500')} />
+          <span className={cn('absolute bottom-1 right-1 size-1.5 rounded-full ring-2 ring-background', phase === 'connected' ? 'bg-emerald-300' : control.kind === 'cancel' ? 'bg-amber-300' : 'bg-slate-500')} />
         </span>
         <span className="min-w-0 flex-1 truncate text-left text-[13px] font-semibold text-foreground">{name}</span>
         {activity.hasUnread ? <span className="size-2 shrink-0 rounded-full bg-primary last:mr-2.5" aria-hidden /> : null}

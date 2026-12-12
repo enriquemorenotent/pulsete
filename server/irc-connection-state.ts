@@ -41,6 +41,7 @@ export const createIrcConnectionState = (
       timeoutMs: options.heartbeatTimeoutMs,
     }),
     manualDisconnect: false,
+    reconnectBlocked: false,
     reconnectAttempts: 0,
     reconnectTimer: null,
     connected: false,

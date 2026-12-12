@@ -18,7 +18,9 @@ const docker: DockerCommand = async args => {
 
 export class NordVpnTunnelError extends Error {}
 
-export class NordVpnAuthenticationError extends NordVpnTunnelError {
+export class NordVpnSetupError extends NordVpnTunnelError {}
+
+export class NordVpnAuthenticationError extends NordVpnSetupError {
   constructor() {
     super('The NordVPN server rejected the VPN login. Try another country. If all countries fail, check your service credentials in Nord Account.');
     this.name = 'NordVpnAuthenticationError';
@@ -108,7 +110,7 @@ async function openNordVpnTunnel(country: string, credentials: { username: strin
     // Preserve the setup error; failed cleanup remains registered for retries.
     await release().catch(() => {});
     if (signal.aborted || error instanceof NordVpnTunnelError) throw error;
-    throw new NordVpnTunnelError('Unable to start the NordVPN helper. Check that Docker is running and accessible.');
+    throw new NordVpnSetupError('Unable to start the NordVPN helper. Check that Docker is running and accessible.');
   }
 }
 

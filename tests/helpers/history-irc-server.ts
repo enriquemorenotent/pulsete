@@ -53,6 +53,8 @@ export const historyIrcServer = async (respond: Responder, options: { limit?: nu
   return {
     port: address.port,
     received,
+    drop() { latest?.destroy(); },
+    get visits() { return session; },
     send(...lines: string[]) { latest!.write(lines.join('\r\n') + '\r\n'); },
     close() {
       for (const socket of sockets) socket.destroy();

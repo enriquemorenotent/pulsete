@@ -8,7 +8,7 @@ import tls from 'node:tls';
 import type { IrcConnectContext } from './irc-contexts.js';
 import { buildRegistrationLines } from './irc-auth.js';
 import { formatTlsStatusLines } from './irc-server-log.js';
-import { emitStatus } from './irc-emit.js';
+import { emitConnectionProgress, emitStatus } from './irc-emit.js';
 import {
   enableIrcSocketKeepAlive,
   recordIrcHeartbeatActivity,
@@ -30,7 +30,7 @@ export const connectSocket = (connection: IrcConnectContext) => {
     connectProxy(connection);
     return;
   }
-  emitStatus(connection, `Looking up ${connection.profile.host}`);
+  emitConnectionProgress(connection, `Looking up ${connection.profile.host}`);
   const socket = connection.profile.tls
     ? tls.connect({ host: connection.profile.host, port: connection.profile.port, servername: connection.profile.host })
     : net.connect({ host: connection.profile.host, port: connection.profile.port });
@@ -56,7 +56,7 @@ const attachSocket = (connection: IrcConnectContext, socket: net.Socket | tls.TL
       return;
     }
     const destination = host ?? connection.profile.host;
-    emitStatus(connection, address ? `Connecting to ${destination} (${address}:${connection.profile.port})` : `Connecting to ${destination}:${connection.profile.port}`);
+    emitConnectionProgress(connection, address ? `Connecting to ${destination} (${address}:${connection.profile.port})` : `Connecting to ${destination}:${connection.profile.port}`);
   });
   const beginLogin = () => {
     if (!isCurrentSocket()) {
@@ -68,11 +68,13 @@ const attachSocket = (connection: IrcConnectContext, socket: net.Socket | tls.TL
         emitStatus(connection, line);
       }
     }
-    emitStatus(connection, 'Connected. Now logging in.');
+    emitConnectionProgress(connection, 'Connected. Now logging in.');
     const loginLines = buildRegistrationLines(connection.profile);
     const sentAllLoginLines = loginLines.every((line) => connection.sendRaw(line));
     if (!sentAllLoginLines) {
+      if (!isCurrentSocket()) return;
       if (!connection.lifecycle.lastFailureMessage) {
+        connection.lifecycle.reconnectBlocked = true;
         connection.markConnectionFailure('Login command exceeded the IRC line limit');
       }
       socket.destroy();
@@ -93,6 +95,9 @@ const attachSocket = (connection: IrcConnectContext, socket: net.Socket | tls.TL
   });
   socket.on('error', (error) => {
     if (isCurrentSocket()) {
+      if (socket instanceof tls.TLSSocket && socket.authorizationError) {
+        connection.lifecycle.reconnectBlocked = true;
+      }
       connection.markConnectionFailure(error.message);
     }
   });
@@ -113,8 +118,11 @@ const connectProxy = (connection: IrcConnectContext) => {
   const current = () => connection.lifecycle.socket === raw;
   const host = nordVpnHost(profile.nordVpnLocation ?? '');
   const credentials = profile.nordVpnCredentials;
-  const fail = () => {
+  const fail = (error?: Error) => {
     if (!current()) return;
+    if (!host || !credentials || /authentication failed|no accepted authentication type/i.test(error?.message ?? '')) {
+      connection.lifecycle.reconnectBlocked = true;
+    }
     connection.markConnectionFailure('NordVPN proxy connection failed. Check service credentials and location.');
     raw.destroy();
   };
@@ -127,7 +135,7 @@ const connectProxy = (connection: IrcConnectContext) => {
     fail();
     return;
   }
-  emitStatus(connection, `Connecting through NordVPN (${profile.nordVpnLocation})`);
+  emitConnectionProgress(connection, `Connecting through NordVPN (${profile.nordVpnLocation})`);
   raw.connect({ host, port: 1080 }, () => {
     if (!current()) { raw.destroy(); return; }
     void SocksClient.createConnection({

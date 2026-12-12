@@ -155,6 +155,20 @@ without reconnecting. Use the check mark to mark just one message as read.
 Pin a message in a channel or private chat to keep it under **Saved** after
 reading. Pins are local and follow the lifetime of the original message.
 
+### Reconnecting
+
+If a connection drops, Pulsete waits 3 seconds before trying again. After
+each failed attempt, the wait grows to 6, 12, 24 and 48 seconds, then stays
+at one minute. Each network has its own countdown. A successful login resets it.
+
+Use **Retry now** to skip the wait and keep the current chat open. **Stop**
+and **Disconnect** leave that network offline until you connect it again.
+If the server rejects your password, check your settings and reconnect manually.
+
+When the computer wakes up or reports that it is back online, Pulsete retries
+waiting connections straight away. It checks existing connections before
+replacing them, then rejoins your channels after a new login.
+
 ### Catching up after a disconnect
 
 On networks with [IRCv3 chat history](https://ircv3.net/specs/extensions/chathistory),

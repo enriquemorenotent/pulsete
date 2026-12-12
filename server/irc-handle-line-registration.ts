@@ -12,6 +12,8 @@ import { isChannelTarget, isSameIrcIdentifier } from './irc-parser.js';
 import type { IrcRegistrationContext } from './irc-contexts.js';
 
 const nickRejectionCommands = new Set(['431', '432', '436', '437']);
+// Invalid nick, denied host, rejected server password, or a server ban.
+const registrationRejections = new Set(['432', '463', '464', '465']);
 
 export const handleRegistrationLine = (
   connection: IrcRegistrationContext,
@@ -20,6 +22,9 @@ export const handleRegistrationLine = (
   nick: string | null
 ) => {
   handleServerSupportLine(connection, command, params);
+  if (!connection.lifecycle.connected && registrationRejections.has(command)) {
+    connection.lifecycle.reconnectBlocked = true;
+  }
   if (command === '900') {
     handleAccountLoginState(connection, params[1] ?? null);
   }

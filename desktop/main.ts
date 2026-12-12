@@ -1,4 +1,4 @@
-import { app, BrowserWindow, Menu, shell, dialog } from 'electron';
+import { app, BrowserWindow, Menu, shell, dialog, powerMonitor } from 'electron';
 import { join } from 'node:path';
 import { pickDesktopDccFile } from './dcc-file-dialog.js';
 import { startDesktopServer, type DesktopServer } from './server-process.js';
@@ -78,6 +78,7 @@ async function startDesktopApp() {
     app.quit();
   }, request => mainWindow && !mainWindow.isDestroyed() ? pickDesktopDccFile(mainWindow, request) : Promise.resolve(null));
 
+  powerMonitor.on('resume', () => serverHandle?.networkAvailable());
   mainWindow = createMainWindow(serverHandle);
   await mainWindow.loadURL(serverHandle.clientUrl);
 }

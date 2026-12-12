@@ -21,6 +21,13 @@ export type SidebarConnectionView = {
   labelParts: ConnectionLabelParts;
 };
 
+export const connectionControl = (runtime: NetworkRuntimeState | null, connectLabel = 'Connect') => {
+  if (runtime?.phase === 'connected') return { status: 'Connected', label: 'Disconnect', kind: 'disconnect' } as const;
+  if (runtime?.phase === 'connecting') return { status: 'Connecting', label: 'Cancel connection', kind: 'cancel' } as const;
+  if (runtime?.reconnectAt !== undefined) return { status: 'Retrying', label: 'Stop reconnecting', kind: 'cancel' } as const;
+  return { status: 'Offline', label: connectLabel, kind: 'connect' } as const;
+};
+
 type ConnectionSidebarViewInput = {
   networks: NetworkProfile[];
   conversation: Pick<ConversationIndex, 'listBuffersForNetwork' | 'listPendingChannelsForNetwork'>;

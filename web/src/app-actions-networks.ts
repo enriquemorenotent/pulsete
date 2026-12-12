@@ -95,10 +95,11 @@ export const createNetworkActions = ({
   };
 
   const reconnectNetwork = async (network: NetworkProfile) => {
+    const retrying = getState().domain.networkStates[network.id]?.reconnectAt !== undefined;
     return executeMutation({
       request: () => api.connectNetwork(network.id),
       onSuccess: (result) => {
-        if (result.serverBuffer) {
+        if (!retrying && result.serverBuffer) {
           selectBuffer(dispatch, result.serverBuffer);
         }
       },

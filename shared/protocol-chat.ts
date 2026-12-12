@@ -213,6 +213,7 @@ export type HistoryRecovery = z.infer<typeof historyRecoverySchema>;
 
 export const networkRuntimeStateSchema = z.object({
   phase: networkRuntimePhaseSchema,
+  reconnectAt: z.number().int().nonnegative().optional(),
   historyRecovery: historyRecoverySchema.optional(),
   serverName: z.string().nullable(),
   vpnServer: z.string().optional(),

@@ -27,6 +27,7 @@ export function translateRuntimeEvent(
       type: 'network.state',
       networkId: event.networkId,
       phase: event.phase,
+      ...(event.reconnectAt !== undefined ? { reconnectAt: event.reconnectAt } : {}),
       ...(event.historyRecovery ? { historyRecovery: event.historyRecovery } : {}),
       serverName: event.serverName,
       ...(event.vpnServer ? { vpnServer: event.vpnServer } : {}),

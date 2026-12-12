@@ -4,7 +4,7 @@ import type { NetworkProfile, NetworkRuntimeState } from '../../shared/protocol-
 export type NetworkManagerRowStatus = 'online' | 'connecting' | null;
 
 export const getNetworkManagerRowStatus = (runtime: NetworkRuntimeState | null): NetworkManagerRowStatus =>
-  runtime?.phase === 'connected' ? 'online' : runtime?.phase === 'connecting' ? 'connecting' : null;
+  runtime?.phase === 'connected' ? 'online' : runtime?.phase === 'connecting' || runtime?.reconnectAt !== undefined ? 'connecting' : null;
 
 export const getNetworkManagerConnectButtonState = (
   selected: NetworkProfile | null,
@@ -14,13 +14,14 @@ export const getNetworkManagerConnectButtonState = (
     runtime?.phase === 'connected'
       ? 'Connected'
       : runtime?.phase === 'connecting'
-      ? 'Connecting'
-        : 'Connect',
+        ? 'Connecting'
+        : runtime?.reconnectAt !== undefined ? 'Retry now' : 'Connect',
   disabled: !selected || runtime?.phase === 'connected' || runtime?.phase === 'connecting',
 });
 
 export const getNetworkManagerStatusLabel = (runtime: NetworkRuntimeState | null) =>
-  runtime?.phase === 'connected' ? 'Online' : runtime?.phase === 'connecting' ? 'Connecting' : 'Offline';
+  runtime?.phase === 'connected' ? 'Online' : runtime?.phase === 'connecting' ? 'Connecting'
+    : runtime?.reconnectAt !== undefined ? 'Retrying' : 'Offline';
 
 export const getNetworkManagerAuthLabel = (network: NetworkProfile) => {
   switch (resolveNetworkAuthMethod(network)) {

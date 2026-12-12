@@ -23,11 +23,12 @@ const toActions = (message: ServerMessage): Action[] => {
     case 'network.state':
       return [{
         type: 'network-state',
+        ...(message.reconnectAt !== undefined ? { reconnectAt: message.reconnectAt } : {}),
         ...(message.historyRecovery ? { historyRecovery: message.historyRecovery } : {}),
         networkId: message.networkId,
         phase: message.phase,
         serverName: message.serverName,
-      ...(message.vpnServer ? { vpnServer: message.vpnServer } : {}),
+        ...(message.vpnServer ? { vpnServer: message.vpnServer } : {}),
         nick: message.nick,
         capabilities: message.capabilities ?? emptyNetworkRuntimeCapabilities(),
         ...(message.serverRules ? { serverRules: message.serverRules } : {}),

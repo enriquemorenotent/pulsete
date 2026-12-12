@@ -9,7 +9,7 @@ import {
 	connectionSidebarLabelClass,
 	connectionSidebarRowClass,
 } from './connection-sidebar-label-class.js';
-import type { SidebarConnectionView } from './connection-sidebar-view.js';
+import { connectionControl, type SidebarConnectionView } from './connection-sidebar-view.js';
 import type { ConnectionSidebarProps } from './connection-sidebar-types.js';
 import { findNickEmoji } from './nick-emoji-utils.js';
 import type { NetworkRuntimeState } from './workspace.js';
@@ -37,6 +37,7 @@ export function ConnectionSidebarNetworkSection(
 	props: ConnectionSidebarNetworkSectionProps,
 ) {
 	const { connection } = props;
+	const control = connectionControl(connection.runtime, 'Reconnect');
 	const serverActivity = resolveBufferActivityState(connection.serverBuffer);
 	const userAvatarsVisible = props.showMedia !== false;
 	const channelBuffers = connection.childBuffers.filter(
@@ -103,15 +104,15 @@ export function ConnectionSidebarNetworkSection(
 						<button
 							className="rounded-sm p-1.5 text-muted-foreground transition-colors hover:bg-white/8 hover:text-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-primary/45 disabled:pointer-events-none disabled:opacity-50"
 							onClick={() =>
-								(connection.runtime?.phase === 'connected' || connection.runtime?.phase === 'connecting')
+								control.kind !== 'connect'
 									? props.onDisconnectNetwork(
 											connection.network.id,
 										)
 									: props.onReconnectNetwork(connection.network)
 							}
-							aria-label={`${connection.runtime?.phase === 'connected' ? 'Disconnect' : connection.runtime?.phase === 'connecting' ? 'Cancel connection' : 'Reconnect'} ${connection.label}`}
+							aria-label={`${control.label} ${connection.label}`}
 						>
-							{connection.runtime?.phase === 'connecting' ? <X className="size-3" /> : connection.runtime?.phase === 'connected' ? (
+							{control.kind === 'cancel' ? <X className="size-3" /> : connection.runtime?.phase === 'connected' ? (
 								<Unplug className="size-3" />
 							) : (
 								<Plug

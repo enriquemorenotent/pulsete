@@ -13,6 +13,10 @@ type RuntimeNetworkSessionServiceOptions = {
 export class RuntimeNetworkSessionService {
   constructor(private readonly options: RuntimeNetworkSessionServiceOptions) {}
 
+  networkAvailable() {
+    this.options.connectionManager.networkAvailable();
+  }
+
   connect(networkId: string) {
     requireStoredNetwork(this.options.networks, networkId);
     this.options.connectionManager.connect(

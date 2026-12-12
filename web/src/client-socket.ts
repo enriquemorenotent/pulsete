@@ -1,6 +1,6 @@
 import { clientMessageLimitBytes, clientMessageSchema, decodeServer, encode } from '../../shared/protocol-messages.js';
 import type { ClientMessage, ServerMessage } from '../../shared/protocol-messages.js';
-import { GatewaySocketClosedError } from './gateway.js';
+import { GatewaySocketClosedError, isGatewaySocketClosedError } from './gateway.js';
 
 export type SocketHandle = {
   send: (message: ClientMessage) => void;
@@ -68,6 +68,7 @@ export const connectSocket = ({
   let closed = false;
 
   const cleanup = () => {
+    window.removeEventListener('online', handleOnline);
     socket.removeEventListener('open', handleOpen);
     socket.removeEventListener('message', handleMessage);
     socket.removeEventListener('close', handleClose);
@@ -87,8 +88,17 @@ export const connectSocket = ({
   };
   function handleOpen() {
     if (!closed) {
+      window.addEventListener('online', handleOnline);
       instrumentation?.onOpen?.();
       onOpen?.();
+    }
+  }
+  function handleOnline() {
+    if (closed || socket.readyState !== WebSocket.OPEN) return;
+    try {
+      handle.send({ type: 'network.available' });
+    } catch (error) {
+      if (!isGatewaySocketClosedError(error)) throw error;
     }
   }
   function handleMessage(event: MessageEvent) {
@@ -114,7 +124,7 @@ export const connectSocket = ({
   socket.addEventListener('message', handleMessage);
   socket.addEventListener('close', handleClose);
 
-  return {
+  const handle: SocketHandle = {
     send(message) {
       const parsed = clientMessageSchema.parse(message);
       if (socket.readyState !== WebSocket.OPEN) {
@@ -137,4 +147,5 @@ export const connectSocket = ({
       closeAndRetireSocket();
     },
   };
+  return handle;
 };

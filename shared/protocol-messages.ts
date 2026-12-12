@@ -1,4 +1,3 @@
-import { ircServerRulesSchema } from './irc-server-rules.js';
 import { stateRevisionSchema } from './protocol-sync.js';
 import { z } from 'zod';
 import { dccStateSchema } from './dcc.js';
@@ -10,10 +9,8 @@ import {
   channelUserSchema,
   chatMessageSchema,
   friendSchema,
-  historyRecoverySchema,
   mutedNickSchema,
-  networkRuntimeCapabilitiesSchema,
-  networkRuntimePhaseSchema,
+  networkRuntimeStateSchema,
   networkSchema,
   nickEmojiSchema,
   pendingChannelSchema,
@@ -40,6 +37,7 @@ const baseServerSchema = baseClientSchema.extend({
 
 export const clientMessageSchema = z.discriminatedUnion('type', [
   baseClientSchema.extend({ type: z.literal('state.sync') }),
+  baseClientSchema.extend({ type: z.literal('network.available') }),
   baseClientSchema.extend({ type: z.literal('network.connect'), networkId: z.string() }),
   baseClientSchema.extend({ type: z.literal('network.disconnect'), networkId: z.string() }),
   baseClientSchema.extend({
@@ -84,14 +82,8 @@ export const serverMessageSchema = z.discriminatedUnion('type', [
   baseServerSchema.extend({ type: z.literal('dcc.updated'), dcc: dccStateSchema }),
   baseServerSchema.extend({
     type: z.literal('network.state'),
-    historyRecovery: historyRecoverySchema.optional(),
     networkId: z.string(),
-    phase: networkRuntimePhaseSchema,
-    serverName: z.string().nullable(),
-  vpnServer: z.string().optional(),
-    nick: z.string(),
-    capabilities: networkRuntimeCapabilitiesSchema.optional(),
-  serverRules: ircServerRulesSchema.optional(),
+    ...networkRuntimeStateSchema.shape,
   }),
   baseServerSchema.extend({ type: z.literal('network.remove'), networkId: z.string() }),
   baseServerSchema.extend({ type: z.literal('network.upsert'), network: networkSchema }),

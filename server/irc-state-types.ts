@@ -69,7 +69,10 @@ export type IrcLifecycleState = {
   connectDeadlineTimer: ReturnType<typeof setTimeout> | null;
   heartbeat: IrcHeartbeatState;
   manualDisconnect: boolean;
+  reconnectBlocked: boolean;
   reconnectAttempts: number;
+  reportedFailure?: string;
+  reconnectAt?: number;
   reconnectTimer: ReturnType<typeof setTimeout> | null;
   connected: boolean;
   serverName: string | null;

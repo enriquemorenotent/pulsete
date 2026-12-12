@@ -58,3 +58,32 @@ test('unexpected disconnect still records a server message and unread activity',
     storage.close();
   }
 });
+
+for (const action of ['QUIT', 'close', 'shutdown']) {
+  test(`${action} during a retry cancels the timer and cannot be undone by a wake event`, async t => {
+    const storage = new Storage(makeStorageFile());
+    const runtime = createRuntime(storage);
+    const server = await createRegisteredServer([]);
+    t.after(async () => {
+      runtime.gateway.close();
+      server.closeConnections();
+      await new Promise<void>(resolve => server.server.close(() => resolve()));
+      storage.close();
+    });
+    const { id } = storage.networks.upsert(createNetworkInput({ host: '127.0.0.1', port: server.port, workspaceOpen: true }));
+    runtime.sessions.connect(id);
+    const connection = runtime.connections.get(id)!;
+    await waitFor(() => connection.state.phase === 'connected');
+    server.closeConnections();
+    await waitFor(() => connection.state.reconnectAt !== undefined);
+    assert.equal(runtime.gateway.snapshot().networkStates[id]?.reconnectAt, connection.state.reconnectAt);
+    if (action === 'QUIT') runtime.irc.sendRaw(id, 'QUIT :Leaving');
+    if (action === 'close') runtime.networks.closeConnection(id);
+    if (action === 'shutdown') runtime.gateway.close();
+    runtime.sessions.networkAvailable();
+    assert.equal(connection.lifecycle.reconnectTimer, null);
+    assert.equal(connection.state.reconnectAt, undefined);
+    assert.equal(connection.state.phase, 'offline');
+    assert.equal(runtime.connections.has(id), action === 'QUIT');
+  });
+}

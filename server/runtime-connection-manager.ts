@@ -83,6 +83,11 @@ export class RuntimeConnectionManager {
     return this.connections.get(networkId)?.state ?? null;
   }
 
+  networkAvailable() {
+    if (this.isClosing()) return;
+    for (const connection of this.connections.values()) connection.networkAvailable();
+  }
+
   connect(networkId: string, reconnectChannels: string[] = []) {
     const connection = this.getConnection(networkId);
     connection.setReconnectChannels(reconnectChannels);

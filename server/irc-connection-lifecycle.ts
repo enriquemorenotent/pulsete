@@ -3,7 +3,6 @@ import { IrcHistorySession } from './irc-history-session.js';
 import { createLoginSaslState, resolveDeferredNickservAutoJoinTarget } from './irc-auth.js';
 import {
   clearConnectDeadlineTimer,
-  clearReconnectTimer,
   scheduleReconnect,
 } from './irc-connection-lifecycle-retry.js';
 import {
@@ -22,6 +21,7 @@ import { discardPendingNickReplyContexts } from './irc-reply-state.js';
 export {
   clearConnectDeadlineTimer,
   clearReconnectTimer,
+  networkAvailable,
   setConnectDeadlineTimer,
 } from './irc-connection-lifecycle-retry.js';
 export {
@@ -52,9 +52,16 @@ export const beginLogin = (connection: IrcLifecycleContext) => {
   );
 };
 
+const reportFailure = (connection: IrcLifecycleContext, message: string) => {
+  if (connection.lifecycle.reportedFailure === message) return;
+  connection.lifecycle.reportedFailure = message;
+  emitStatus(connection, message, 'error');
+};
+
 export const markConnectionFailure = (connection: IrcLifecycleContext, detail: string) => {
-  connection.lifecycle.lastFailureMessage = formatConnectionFailure(connection, detail);
-  emitStatus(connection, connection.lifecycle.lastFailureMessage, 'error');
+  const message = formatConnectionFailure(connection, detail);
+  connection.lifecycle.lastFailureMessage = message;
+  reportFailure(connection, message);
 };
 
 export const handleSocketClosed = (
@@ -68,16 +75,17 @@ export const handleSocketClosed = (
   const wasConnected = lifecycle.connected;
   const failureMessage = lifecycle.lastFailureMessage;
   applyOfflineTransition(connection, {
-    manualDisconnect: false,
+    manualDisconnect: lifecycle.manualDisconnect,
     reconnectAttempts: lifecycle.reconnectAttempts,
   });
+  scheduleReconnect(connection);
   emitState(connection);
+  if (lifecycle.manualDisconnect) return;
   if (wasConnected) {
     emitStatus(connection, 'Disconnected from server');
   } else if (!failureMessage) {
-    emitStatus(connection, formatConnectionFailure(connection, 'Connection closed'), 'error');
+    reportFailure(connection, formatConnectionFailure(connection, 'Connection closed'));
   }
-  scheduleReconnect(connection);
 };
 
 export const markRegistered = (connection: IrcLifecycleContext, serverName: string | null, nick: string | null) => {
@@ -90,29 +98,25 @@ export const markRegistered = (connection: IrcLifecycleContext, serverName: stri
   emitState(connection);
 };
 
-export const connect = (connection: IrcConnectContext, resetRetryBudget = true) => {
-  prepareConnectAttempt(connection, resetRetryBudget);
+export const connect = (connection: IrcConnectContext, resetBackoff = true) => {
+  if (connection.lifecycle.socket) return;
+  prepareConnectAttempt(connection, resetBackoff);
   connectSocket(connection);
 };
 
 export const disconnect = (connection: IrcLifecycleContext, raw = 'QUIT :Client disconnecting') => {
   const lifecycle = connection.lifecycle;
   const socket = lifecycle.socket;
-  if (socket) {
-    clearConnectDeadlineTimer(connection);
-    clearReconnectTimer(connection);
-    if (lifecycle.connected) {
-      connection.sendRaw(raw);
-      socket.end();
-    } else {
-      socket.destroy();
-    }
-  }
-  const wasActive = lifecycle.connected || socket !== null || lifecycle.serverName !== null;
+  const wasConnected = lifecycle.connected;
+  const wasActive = wasConnected || socket !== null || lifecycle.serverName !== null || !!lifecycle.reconnectTimer;
+  lifecycle.manualDisconnect = true;
+  if (socket && wasConnected) connection.sendRaw(raw);
   applyOfflineTransition(connection, {
     manualDisconnect: true,
     reconnectAttempts: 0,
   });
+  if (wasConnected) socket?.end();
+  else socket?.destroy();
   if (wasActive) {
     emitState(connection);
   }
