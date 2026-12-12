@@ -32,8 +32,16 @@ export const resolveNextSelection = (
         previous.transient.lastSelectionByNetworkId[action.networkId] ?? null,
         action.networkId,
       );
-    case 'snapshot':
+    case 'snapshot': {
+      // Only a new window needs the saved selection. Later snapshots must
+      // leave navigation in this window alone, even if another tab moved.
+      if (previous.domain.phase === 'loading' && domain.preferences.resumeSession && action.snapshot.resumeBufferId) {
+        return getConversation().normalizeSelection(domain.networks, {
+          kind: 'buffer', bufferId: action.snapshot.resumeBufferId,
+        });
+      }
       return getConversation().normalizeSelection(domain.networks, previous.transient.selection);
+    }
     case 'upsert-buffer':
       if (action.onlyIfOpen && !domain.buffers.some((buffer) => buffer.id === action.buffer.id)) {
         return selection;

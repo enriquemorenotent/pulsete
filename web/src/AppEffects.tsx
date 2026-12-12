@@ -19,6 +19,7 @@ import { useAppStore, useAppDispatch, useAppSelector } from './app-store.js';
 import type { AppTransientUiState } from './useAppUiState.js';
 import { useBannerDismissal } from './useBannerDismissal.js';
 import { useGatewayConnection } from './useGatewayConnection.js';
+import { isGatewaySocketClosedError } from './gateway.js';
 import type { ComposerStoreApi } from './composer-store.js';
 import { transcriptScrollSnapshots } from './transcript/scroll-snapshot-store.js';
 import {
@@ -92,6 +93,19 @@ export function AppEffects(props: AppEffectsProps) {
     dispatch,
     socketRef: props.ui.socketRef,
   });
+
+  const resumeBufferId = useAppSelector(state =>
+    state.domain.preferences.resumeSession && state.domain.gatewayStatus === 'connected'
+      && state.transient.selection?.kind === 'buffer' ? state.transient.selection.bufferId : null);
+  useEffect(() => {
+    if (!resumeBufferId) return;
+    try {
+      props.ui.socketRef.current?.send({ type: 'session.select', bufferId: resumeBufferId });
+    } catch (error) {
+      // The next gateway connection will send the current selection again.
+      if (!isGatewaySocketClosedError(error)) throw error;
+    }
+  }, [props.ui.socketRef, resumeBufferId]);
 
   useEffect(() => {
     const activeBufferIds = buffers.map((buffer) => buffer.id);

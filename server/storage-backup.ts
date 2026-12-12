@@ -20,6 +20,7 @@ import { currentStorageSchemaVersion, getStorageSchemaVersion, readSupportedStor
 import { hasEncryptedNetworkPasswords } from './storage-networks.js';
 import { inboxSchemaVersion } from './storage-inbox-migration.js';
 import { historyPositionVersion } from './storage-history-recovery.js';
+import { sessionSchemaVersion } from './storage-session-repository.js';
 import { openSqliteDatabase, type SqliteDb } from './storage-sqlite.js';
 import { recoveredDraftsSchemaVersion, userStateStorageSchemaVersion } from './storage-user-state-schema.js';
 
@@ -202,6 +203,7 @@ const hasRequiredTables = (db: SqliteDb, version: number) =>
     ...(version >= recoveredDraftsSchemaVersion ? ['recovered_drafts'] : []),
     ...(version >= inboxSchemaVersion ? ['unread_messages', 'inbox_unread'] : []),
     ...(version >= historyPositionVersion ? ['history_positions'] : []),
+    ...(version >= sessionSchemaVersion ? ['session_networks', 'session_selection'] : []),
   ].every((table) =>
     Boolean(db.prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name = ?").get(table))
   );

@@ -37,6 +37,7 @@ const baseServerSchema = baseClientSchema.extend({
 
 export const clientMessageSchema = z.discriminatedUnion('type', [
   baseClientSchema.extend({ type: z.literal('state.sync') }),
+  baseClientSchema.extend({ type: z.literal('session.select'), bufferId: z.string().min(1) }),
   baseClientSchema.extend({ type: z.literal('network.available') }),
   baseClientSchema.extend({ type: z.literal('network.connect'), networkId: z.string() }),
   baseClientSchema.extend({ type: z.literal('network.disconnect'), networkId: z.string() }),

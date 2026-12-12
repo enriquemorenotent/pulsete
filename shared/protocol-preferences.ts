@@ -75,6 +75,7 @@ export const workspacePreferencesSchema = z.object({
   hideOfflineFriends: z.boolean().default(false),
   inboxKeywords: inboxKeywordsSchema.default([]),
   leftSidebarWidth: sidebarWidthSchema.default(defaultSidebarWidth),
+  resumeSession: z.boolean().default(false),
   rightSidebarWidth: sidebarWidthSchema.default(defaultSidebarWidth),
   serverSidebarAccordions: z.record(z.string(), serverSidebarAccordionStateSchema).default({}),
 });
@@ -93,6 +94,7 @@ export const workspacePreferencesPatchSchema = z.object({
   hideOfflineFriends: z.boolean().optional(),
   inboxKeywords: inboxKeywordsSchema.optional(),
   leftSidebarWidth: sidebarWidthSchema.optional(),
+  resumeSession: z.boolean().optional(),
   rightSidebarWidth: sidebarWidthSchema.optional(),
   serverSidebarAccordions: z.record(z.string(), serverSidebarAccordionStateSchema).optional(),
 }).strict();

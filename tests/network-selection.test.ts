@@ -102,6 +102,25 @@ test('a cancelled pending channel falls back to the server log', () => {
   assert.deepEqual(h.state().transient.selection, selected(serverA.id));
 });
 
+test('only the first snapshot can restore a saved conversation, and only while it is open', () => {
+  const defaults = emptySnapshot();
+  const snapshot = {
+    ...defaults, networks: [networkA, networkB], buffers: [serverA, serverB, channelA, queryB],
+    preferences: { ...defaults.preferences, resumeSession: true }, resumeBufferId: queryB.id,
+  };
+  const start = (overrides: Partial<typeof snapshot> = {}) =>
+    reducer(makeState(), { type: 'snapshot', snapshot: { ...snapshot, ...overrides } });
+  const restored = start();
+  assert.deepEqual(restored.transient.selection, selected(queryB.id));
+  assert.deepEqual(restored.transient.lastSelectionByNetworkId.b, selected(queryB.id));
+  const changed = reducer(restored, { type: 'select', selection: selected(channelA.id) });
+  const refreshed = reducer(changed, { type: 'snapshot', snapshot });
+  assert.deepEqual(refreshed.transient.selection, selected(channelA.id));
+  assert.deepEqual(start({ preferences: defaults.preferences }).transient.selection, selected(serverA.id));
+  assert.deepEqual(start({ resumeBufferId: 'missing' }).transient.selection, selected(serverA.id));
+  assert.deepEqual(start({ networks: [networkA], buffers: [serverA] }).transient.selection, selected(serverA.id));
+});
+
 test('gateway snapshots preserve valid remembered views and discard removed chats', () => {
   const h = setup();
   h.select(channelA.id);

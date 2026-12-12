@@ -35,6 +35,10 @@ export class RuntimeHost {
     return this.storage;
   }
 
+  resumeOnStartup() {
+    this.runtime.sessions.resumeOnStartup();
+  }
+
   networkAvailable() {
     this.runtime.sessions.networkAvailable();
   }
@@ -96,6 +100,8 @@ export class RuntimeHost {
     let candidate: ReturnType<RuntimeHost['openRuntime']> | null = null;
     try {
       candidate = this.openRuntime(prepared.paths);
+      // Import workspace settings and history, never a backup's live session.
+      candidate.storage.session.clear();
       this.assertRuntimeHealthy(candidate);
       const validatedCandidate = candidate;
       candidate = null;

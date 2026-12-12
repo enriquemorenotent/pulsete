@@ -37,6 +37,7 @@ export const appSnapshotSchema = z.object({
   messages: z.array(chatMessageSchema),
   networkStates: z.record(z.string(), networkRuntimeStateSchema),
   preferences: workspacePreferencesSchema.default(defaultWorkspacePreferences),
+  resumeBufferId: z.string().min(1).optional(),
   userAvatarOverrides: z.array(userAvatarOverrideSchema).default([]),
   drafts: z.array(bufferDraftSchema).default([]),
   browserStorageImportPending: z.boolean().default(false),

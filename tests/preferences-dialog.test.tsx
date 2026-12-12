@@ -45,6 +45,8 @@ const mediaVisibilitySettings: MediaVisibilitySettings = {
 test('settings categories preserve notification, media and backup controls', () => {
   const settings = (
     <PreferencesDialogBody
+      resumeSession={false}
+      onSetResumeSession={() => {}}
       aiReplySuggestionsEnabled={false}
       onSetAiReplySuggestionsEnabled={() => {}}
       developerMode={false}
@@ -77,7 +79,11 @@ test('settings categories preserve notification, media and backup controls', () 
     + renderToStaticMarkup(<PreferencesNotificationMutedNicks mutedNicks={settings.props.mutedNicks} networkNameById={networkNameById} onRemoveMutedNick={async () => true} />)
     + renderToStaticMarkup(<PreferencesBackupSection onExportBackup={async () => {}} onImportBackup={async () => {}} />);
   assert.match(markup, /aria-label="Preferences categories"/);
-  assert.match(markup, />Display<\/button>/);
+  assert.match(markup, />General<\/button>/);
+  assert.match(markup, />Startup<\/h3>/);
+  assert.match(markup, />Resume where I left off<\/label>/);
+  assert.match(markup, /Networks you disconnected stay offline/);
+  assert.match(markup, />Display<\/h3>/);
   assert.match(markup, />Backup<\/button>/);
   assert.match(markup, />Advanced<\/button>/);
   assert.match(markup, /Media/);

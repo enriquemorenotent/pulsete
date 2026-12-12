@@ -155,6 +155,19 @@ without reconnecting. Use the check mark to mark just one message as read.
 Pin a message in a channel or private chat to keep it under **Saved** after
 reading. Pins are local and follow the lifetime of the original message.
 
+### Resuming a session
+
+Pulsete starts offline by default. Turn on **Resume where I left off** in
+**Preferences → General** to reopen your last chat when Pulsete starts.
+It reconnects networks that were online or waiting to retry, rejoins open
+channels and checks for missed messages on servers that support it.
+
+**Stop**, **Disconnect** and `/quit` keep a network offline. You can still
+resume reading a saved chat on that network. Closing a chat or network removes
+it from the saved session. Turning the preference off forgets the session and
+leaves current connections alone. Importing a backup restores preferences
+and history without starting connections from the backup.
+
 ### Reconnecting
 
 If a connection drops, Pulsete waits 3 seconds before trying again. After

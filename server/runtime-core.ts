@@ -60,10 +60,6 @@ export const createRuntimeServices = (store: RuntimeStore, pickDccFile?: PickDcc
     return messages;
   };
   const publishMutation = createMutationPublisher(publish);
-  const { avatarOverrides, drafts, preferences } = createRuntimeUserStateServices(
-    store,
-    publishMutation,
-  );
   const conversationsService = new RuntimeConversationService({
     conversations: store.conversations,
     mutedNicks: store.mutedNicks,
@@ -119,6 +115,7 @@ export const createRuntimeServices = (store: RuntimeStore, pickDccFile?: PickDcc
       if (event.type === 'state' && event.serverRules && event.phase === 'connected') {
         store.networks.saveServerRules(event.networkId, event.serverRules);
       }
+      if (event.type === 'state' || event.type === 'status') sessions.rememberConnection(event);
     },
   });
   const dcc = new DccService({
@@ -168,15 +165,28 @@ export const createRuntimeServices = (store: RuntimeStore, pickDccFile?: PickDcc
     connectionManager,
     conversations: store.conversations,
     networks: store.networks,
-  });
+    session: store.session,
+    reportResumeFailure: networkId => eventRouter.route({
+      type: 'status', networkId, kind: 'error',
+      message: 'Could not reconnect on startup. Check your network settings and try again.',
+    }),
+  }, store.preferences.get().resumeSession);
+  const { avatarOverrides, drafts, preferences } = createRuntimeUserStateServices(
+    store,
+    publishMutation,
+    sessions,
+  );
   const gateway: RuntimeGateway = {
     attachSocket: (ws) => socketHub.attach(ws),
     detachSocket: (ws) => socketHub.detach(ws),
     publish,
     snapshot: () => {
       inboxUnread = store.conversations.countInboxUnread();
+      const snapshot = createRuntimeSnapshot(store.snapshotSource, connectionManager);
+      const resumeBufferId = snapshot.preferences.resumeSession && store.session.selectedBufferId();
       return {
-        ...createRuntimeSnapshot(store.snapshotSource, connectionManager),
+        ...snapshot,
+        ...(resumeBufferId ? { resumeBufferId } : {}),
         inboxUnread,
         ...(pickDccFile ? { dcc: dcc.snapshot() } : {}),
         sync: revisions.current(),

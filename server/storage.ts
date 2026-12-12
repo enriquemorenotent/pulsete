@@ -13,6 +13,7 @@ import { StorageMutedNicksRepository } from './storage-muted-nicks-repository.js
 import { StorageNetworksRepository } from './storage-networks-repository.js';
 import { StorageNickEmojisRepository } from './storage-nick-emojis-repository.js';
 import { StoragePreferencesRepository } from './storage-preferences-repository.js';
+import { StorageSessionRepository } from './storage-session-repository.js';
 import { StorageDraftsRepository } from './storage-drafts-repository.js';
 import { StorageAvatarOverridesRepository } from './storage-avatar-overrides-repository.js';
 import { createStorageSnapshot } from './storage-snapshot.js';
@@ -35,6 +36,7 @@ export class Storage {
   readonly snapshotSource: StorageSnapshotSource;
   readonly nickEmojis: StorageNickEmojisRepository;
   readonly preferences: StoragePreferencesRepository;
+  readonly session: StorageSessionRepository;
   readonly drafts: StorageDraftsRepository;
   readonly avatarOverrides: StorageAvatarOverridesRepository;
 
@@ -53,6 +55,7 @@ export class Storage {
     this.mutedNicks = new StorageMutedNicksRepository(this.db);
     this.nickEmojis = new StorageNickEmojisRepository(this.db);
     this.preferences = new StoragePreferencesRepository(this.db);
+    this.session = new StorageSessionRepository(this.db);
     this.drafts = new StorageDraftsRepository(this.db);
     this.avatarOverrides = new StorageAvatarOverridesRepository(this.db);
     this.snapshotSource = {

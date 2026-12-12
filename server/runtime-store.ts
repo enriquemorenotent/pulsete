@@ -7,6 +7,7 @@ import type { StorageMutedNicksRepository } from './storage-muted-nicks-reposito
 import type { StorageNetworksRepository } from './storage-networks-repository.js';
 import type { StorageNickEmojisRepository } from './storage-nick-emojis-repository.js';
 import type { StoragePreferencesRepository } from './storage-preferences-repository.js';
+import type { StorageSessionRepository } from './storage-session-repository.js';
 import type { StorageSnapshotSource } from './storage-types.js';
 
 export type RuntimeNetworkCatalog = Pick<StorageNetworksRepository, 'list'>;
@@ -25,6 +26,7 @@ export type RuntimeStore = {
   networks: StorageNetworksRepository;
   nickEmojis: StorageNickEmojisRepository;
   preferences: StoragePreferencesRepository;
+  session: StorageSessionRepository;
   drafts: StorageDraftsRepository;
   avatarOverrides: StorageAvatarOverridesRepository;
 };

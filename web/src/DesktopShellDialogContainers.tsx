@@ -37,12 +37,13 @@ export const PreferencesDialogContainer = memo(function PreferencesDialogContain
   onSetMediaVisibilityMode,
   ui,
 }: PreferencesDialogContainerProps) {
-  const developerMode = useAppSelector(selectPreferences).developerMode;
-  const aiReplySuggestionsEnabled = useAppSelector(selectPreferences).aiReplySuggestionsEnabled;
+  const { developerMode, aiReplySuggestionsEnabled, resumeSession } = useAppSelector(selectPreferences);
   const mutedNicks = useAppSelector(selectMutedNicks);
   const networks = useAppSelector(selectNetworks);
   const model = useMemo(() => ({
     open: ui.preferencesOpen,
+    resumeSession,
+    onSetResumeSession: (enabled: boolean) => { void actions.updatePreferences({ resumeSession: enabled }); },
     developerMode,
     aiReplySuggestionsEnabled,
     onSetAiReplySuggestionsEnabled: (enabled: boolean) => {
@@ -75,6 +76,7 @@ export const PreferencesDialogContainer = memo(function PreferencesDialogContain
     onExportBackup: actions.exportBackup,
     onImportBackup: actions.importBackup,
   }), [
+    resumeSession,
     aiReplySuggestionsEnabled,
     developerMode,
     actions,

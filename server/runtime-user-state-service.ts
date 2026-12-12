@@ -1,5 +1,7 @@
 import type { ServerMessage } from '../shared/protocol-messages.js';
+import type { WorkspacePreferencesPatch } from '../shared/protocol-preferences.js';
 import { notFound } from './app-error.js';
+import type { RuntimeNetworkSessionService } from './runtime-network-session-service.js';
 import type {
   RuntimeAvatarOverrideMutations,
   RuntimeDraftMutations,
@@ -12,14 +14,26 @@ type PublishMutation = <T extends { messages: readonly ServerMessage[] }>(result
 export const createRuntimeUserStateServices = (
   store: RuntimeStore,
   publishMutation: PublishMutation,
+  sessions: Pick<RuntimeNetworkSessionService, 'captureActiveNetworks' | 'resumeEnabled'>,
 ): {
   avatarOverrides: RuntimeAvatarOverrideMutations;
   drafts: RuntimeDraftMutations;
   preferences: RuntimePreferenceMutations;
 } => {
+  // Commit the preference and its initial set of networks together. A failed
+  // write must leave both the live runtime and the next startup unchanged.
+  const savePreferences = (patch: WorkspacePreferencesPatch) => {
+    const next = store.preferences.update(patch);
+    if (next.resumeSession !== sessions.resumeEnabled) {
+      store.session.clear();
+      if (next.resumeSession) sessions.captureActiveNetworks();
+    }
+    return next;
+  };
   const preferences: RuntimePreferenceMutations = {
     update: (patch) => {
-      const next = store.preferences.update(patch);
+      const next = store.preferences.transaction(() => savePreferences(patch));
+      sessions.resumeEnabled = next.resumeSession;
       return publishMutation({
         preferences: next,
         messages: [{ type: 'preferences.updated', preferences: next }],
@@ -42,13 +56,14 @@ export const createRuntimeUserStateServices = (
         + avatars.length
         - importableAvatars.length;
       const result = store.preferences.transaction(() => {
-        const nextPreferences = store.preferences.update(patch);
+        const nextPreferences = savePreferences(patch);
         const nextAvatars = importableAvatars.map((avatar) =>
           store.avatarOverrides.upsert(avatar)
         );
         store.preferences.markLegacyBrowserImported();
         return { nextPreferences, nextAvatars };
       });
+      sessions.resumeEnabled = result.nextPreferences.resumeSession;
       return publishMutation({
         preferences: result.nextPreferences,
         avatarOverrides: result.nextAvatars,

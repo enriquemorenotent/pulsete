@@ -49,6 +49,7 @@ export const startPulseteServer = async (options: PulseteServerOptions = {}, pic
 
   const port = resolveListeningPort(server, listenPort);
   const url = `http://${listenHost}:${port}`;
+  runtimeHost.resumeOnStartup();
   return {
     clientUrl: createClientBootstrapUrl(url, authentication.bootstrapCredential),
     server,

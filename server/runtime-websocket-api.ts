@@ -39,6 +39,9 @@ const dispatchRuntimeClientMessage = (
   dispatcher: RuntimeClientMessageDispatcher
 ) => {
   switch (message.type) {
+    case 'session.select':
+      dispatcher.sessions.rememberSelection(message.bufferId);
+      return;
     case 'network.available':
       dispatcher.sessions.networkAvailable();
       return;
