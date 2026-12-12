@@ -8,7 +8,7 @@ import {
   formatMessageTimestampTitle,
   isActionMessage,
 } from './chat-pane-message-utils.js';
-import { getVisibleIrcText } from './irc-format.js';
+import { getVisibleIrcText } from '../../shared/irc-format.js';
 import { InspectorPanel } from './RightSidebarInspector.js';
 
 export type PinnedMessagesLoadState = 'idle' | 'loading' | 'loaded' | 'error';

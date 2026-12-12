@@ -38,6 +38,10 @@ test('command palette filtering matches labels, subtitles, and keywords case-ins
     ['Search chat history'],
   );
   assert.deepEqual(
+    filterCommandPaletteEntries(entries, 'keywords').map((entry) => entry.label),
+    ['Open inbox'],
+  );
+  assert.deepEqual(
     filterCommandPaletteEntries(entries, 'conversation').map((entry) => entry.label),
     ['Cuff-Link', '#help', 'Nathe', '#pending'],
   );

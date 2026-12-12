@@ -4,7 +4,7 @@ import {
   isInlineMediaHref,
   type InlineMedia,
 } from './formatted-message-inline-media.js';
-import { escapeIrcTextForDebug } from './irc-format.js';
+import { escapeIrcTextForDebug } from '../../shared/irc-format.js';
 import type { MessageDisplayMode } from './message-display-mode.js';
 
 export type ParsedFormattedMessageContent = {

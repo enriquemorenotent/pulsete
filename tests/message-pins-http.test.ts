@@ -5,7 +5,7 @@ import { createHttpRuntimeContext } from './helpers/http-runtime-test-helpers.js
 import { createNetworkInput } from './helpers/http-server-helpers.js';
 import { waitForWebSocketMessageType } from './helpers/http-websocket-test-helpers.js';
 
-test('message pin routes stay local, PM-only, and clear with transcript history', async () => {
+test('message pins stay local to each channel or private chat and clear with transcript history', async () => {
   const context = await createHttpRuntimeContext({ websocket: true });
   const network = context.storage.networks.upsert(createNetworkInput());
   const query = context.storage.conversations.upsertQuery(network.id, 'Alice');
@@ -110,8 +110,14 @@ test('message pin routes stay local, PM-only, and clear with transcript history'
       `/api/buffers/${channel.id}/messages/${channelMessage.id}/pin`,
       {},
     );
-    assert.equal(channelAttempt.status, 400);
-    assert.match(String(channelAttempt.json.message), /private-message/);
+    assert.equal(channelAttempt.status, 200);
+    const channelPins = await requestJson(context.port, 'GET', `/api/buffers/${channel.id}/pins`);
+    assert.deepEqual((channelPins.json.messages as Array<{ id: string }>).map(message => message.id), [channelMessage.id]);
+    const wrongConversation = await requestJson(context.port, 'PUT', `/api/buffers/${channel.id}/messages/${received.id}/pin`, {});
+    assert.equal(wrongConversation.status, 404);
+    const server = context.storage.conversations.upsertBuffer({ networkId: network.id, kind: 'server', target: 'server' });
+    const serverAttempt = await requestJson(context.port, 'PUT', `/api/buffers/${server.id}/messages/${received.id}/pin`, {});
+    assert.equal(serverAttempt.status, 400);
 
     const unpinEventPromise = waitForWebSocketMessageType(context.socket!, 'message.pin.updated');
     const unpin = await requestJson(

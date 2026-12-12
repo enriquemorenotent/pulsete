@@ -20,6 +20,7 @@ export const LogInspectorDialogContainer = memo(function LogInspectorDialogConta
   return (
     <LogInspectorDialog
       open={ui.logInspectorOpen}
+      initialTarget={ui.logInspectorTarget}
       mutedNicks={mutedNicks}
       networks={networks}
       nickEmojis={nickEmojis}

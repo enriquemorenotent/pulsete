@@ -22,6 +22,7 @@ import {
 
 export const appSnapshotSchema = z.object({
   sync: stateRevisionSchema.optional(),
+  inboxUnread: z.number().int().nonnegative().optional(),
   dcc: dccStateSchema.optional(),
   networks: z.array(networkSchema),
   friends: z.array(friendSchema),

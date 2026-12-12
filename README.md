@@ -41,6 +41,7 @@ packaging are planned, but not part of the current release flow yet.
 | --- | --- |
 | Durable workspace | Saved networks, buffers, watchlist entries, muted nicks, and history survive restarts. |
 | Local-first history | Transcripts are stored in SQLite and remain readable without an IRC connection. |
+| Unified inbox | Find unread private messages, mentions, keyword matches, and pinned messages across all networks. |
 | Offline-friendly UI | Disconnected networks stay visible, with channel and query logs still selectable. |
 | Native Ubuntu package | GitHub Releases ship an Electron desktop app as a `.deb` for Ubuntu 24.04. |
 | APT updates | The `.deb` registers the Pulsete APT repository so later updates arrive through `apt upgrade`. |

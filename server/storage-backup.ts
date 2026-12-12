@@ -18,6 +18,7 @@ import {
 } from './storage-backup-replacement.js';
 import { currentStorageSchemaVersion, getStorageSchemaVersion, readSupportedStorageVersion } from './storage-migrations.js';
 import { hasEncryptedNetworkPasswords } from './storage-networks.js';
+import { inboxSchemaVersion } from './storage-inbox-migration.js';
 import { openSqliteDatabase, type SqliteDb } from './storage-sqlite.js';
 import { recoveredDraftsSchemaVersion, userStateStorageSchemaVersion } from './storage-user-state-schema.js';
 
@@ -198,6 +199,7 @@ const hasRequiredTables = (db: SqliteDb, version: number) =>
       'user_avatar_overrides',
     ] : []),
     ...(version >= recoveredDraftsSchemaVersion ? ['recovered_drafts'] : []),
+    ...(version >= inboxSchemaVersion ? ['unread_messages', 'inbox_unread'] : []),
   ].every((table) =>
     Boolean(db.prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name = ?").get(table))
   );

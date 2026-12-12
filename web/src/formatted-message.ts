@@ -1,5 +1,5 @@
-import { getVisibleIrcText, parseIrcFormatting, type IrcFormattedRun } from './irc-format.js';
-import type { IrcTextStyle } from './irc-format-types.js';
+import { getVisibleIrcText, parseIrcFormatting, type IrcFormattedRun } from '../../shared/irc-format.js';
+import type { IrcTextStyle } from '../../shared/irc-format-types.js';
 import { findMessageLinkMatches, type MessageLinkMatch } from './message-linkify.js';
 
 export type MessageTextPart = {

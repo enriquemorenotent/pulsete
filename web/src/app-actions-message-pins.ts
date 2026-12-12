@@ -9,10 +9,11 @@ import type { AppActionContext } from './app-actions-types.js';
 type MessagePinActionParams = Pick<
   AppActionContext,
   'applyServerMessages' | 'dispatch' | 'getState' | 'updateBanner'
-> & Partial<Pick<AppStoreApi, 'subscribeActions'>>;
+> & Partial<Pick<AppStoreApi, 'subscribeActions' | 'batch'>>;
 
 export const createMessagePinActions = ({
   applyServerMessages,
+  batch = run => run(),
   dispatch,
   getState,
   subscribeActions,
@@ -59,35 +60,55 @@ export const createMessagePinActions = ({
       mapResult: () => true,
     });
 
-  // Pins, assistant sources and Return to latest all replace the same viewport.
+  // All jumps replace the same viewport. An inbox jump must load the target
+  // before selecting it so an initial history read cannot acknowledge the chat.
   const openWindow = async (
     bufferId: string,
     load: (signal: AbortSignal) => Promise<{
       messages: ChatMessage[]; hasOlder: boolean; hasNewer: boolean; targetMessageId?: string;
     }>,
     fallback: string,
+    inbox?: { messageId: string; networkId: string; signal: AbortSignal },
   ) => {
-    const current = currentVisit(bufferId);
+    const visit = getState().transient.historySession;
+    const current = inbox
+      ? () => !inbox.signal.aborted && getState().transient.historySession === visit
+        && getState().domain.buffers.some(buffer => buffer.id === bufferId && buffer.networkId === inbox.networkId)
+      : currentVisit(bufferId);
     let opened = false;
     await windowRequest.run({
-      load: signal => readHistoryResponse({ bufferId, subscribeActions, kind: 'window' }, () => load(signal)),
+      load: signal => readHistoryResponse({ bufferId, subscribeActions, kind: 'window' },
+        () => load(inbox ? AbortSignal.any([signal, inbox.signal]) : signal)),
       onLoaded: ({ messages, hasOlder, hasNewer, targetMessageId }) => {
         if (!current()) return;
-        if (targetMessageId && !messages.some(message => message.id === targetMessageId)) return;
-        dispatch({
-          type: 'replace-message-window', bufferId, messages, hasOlder, hasNewer,
-          ...(targetMessageId ? { focusMessageId: targetMessageId, focusRequestId: ++nextFocusId } : {}),
+        if (inbox && targetMessageId !== inbox.messageId) return;
+        if (targetMessageId && !messages.some(message => message.id === targetMessageId && message.bufferId === bufferId)) return;
+        batch(() => {
+          if (inbox) dispatch({ type: 'select', selection: { kind: 'buffer', bufferId } });
+          dispatch({
+            type: 'replace-message-window', bufferId, messages, hasOlder, hasNewer,
+            ...(targetMessageId ? { focusMessageId: targetMessageId, focusRequestId: ++nextFocusId } : {}),
+          });
         });
         opened = true;
       },
       onError: error => {
-        if (current()) updateBanner('error', toErrorMessage(error, fallback));
+        if (!inbox && current()) updateBanner('error', toErrorMessage(error, fallback));
       },
     });
     return opened;
   };
 
   return {
+    openInboxMessage: (message: ChatMessage, signal: AbortSignal) => openWindow(message.bufferId,
+      request => api.loadMessageHistoryWindow(message.bufferId, message.id, { signal: request }),
+      'Failed to open message', { messageId: message.id, networkId: message.networkId, signal }),
+    markMessageRead: (bufferId: string, messageId: string) => executeMutation({
+      request: () => api.markMessageRead(bufferId, messageId),
+      errorMessage: 'Failed to mark message as read',
+      failureValue: false,
+      mapResult: () => true,
+    }),
     jumpToPinnedMessage: (bufferId: string, messageId: string) => openWindow(bufferId,
       signal => api.loadPinnedMessageHistoryWindow(bufferId, messageId, { signal }), 'Failed to open pinned message'),
     jumpToMessage: (bufferId: string, messageId: string) => openWindow(bufferId,

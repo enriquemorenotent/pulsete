@@ -139,8 +139,21 @@ Unread state belongs to a buffer. Marking a buffer read clears generic and
 priority unread counts and records the latest read message cursor. The app uses
 that cursor to place unread dividers when history is visible.
 
-Muted nicks still leave transcript rows in history. Muting affects attention
-state, notifications, and unread counts; it should not erase what happened.
+Muted nicks still leave transcript rows in history. Muting hides unread messages
+from the inbox and suppresses notifications and unread counts.
+
+### Inbox
+
+Open **Inbox** in the toolbar or press **Ctrl+K** and choose **Open inbox**.
+The badge counts unread private messages, channel mentions and keyword matches
+across all networks. A message counts once even if it matches several filters.
+Use **Manage keywords** to follow whole words or phrases. Changes apply to
+unread messages, including ones received earlier. Matches ignore capitalization.
+
+Select an entry to jump to the message. Closed conversations open in Chat history
+without reconnecting. Use the check mark to mark just one message as read.
+Pin a message in a channel or private chat to keep it under **Saved** after
+reading. Pins are local and follow the lifetime of the original message.
 
 ## Persistence Rules
 

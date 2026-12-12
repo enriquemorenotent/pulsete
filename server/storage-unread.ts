@@ -9,7 +9,7 @@ import type { BufferState } from '../shared/protocol-chat.js';
 export type MessageAttention = { currentNick?: string | null; altNicks?: readonly string[]; messageMuted?: boolean };
 
 export const recordUnreadMessage = (db: SqliteDb, message: MessageInput, bufferId: string, attention?: MessageAttention) => {
-  if (!shouldIncrementUnread(message) || (message.delivery && message.delivery !== 'live')) return;
+  if (!shouldIncrementUnread(message) || (message.delivery && message.delivery !== 'live')) return false;
   const buffer = db.prepare('SELECT kind FROM buffers WHERE id = ?').get(bufferId) as Pick<BufferState, 'kind'>;
   const network = getNetwork(db, message.networkId);
   const muted = attention?.messageMuted ?? isUserMuted(
@@ -23,6 +23,7 @@ export const recordUnreadMessage = (db: SqliteDb, message: MessageInput, bufferI
   db.prepare(`INSERT INTO unread_messages (messageId, bufferId, priority, muted, messageTs, messageOrder)
     SELECT id, bufferId, ?, ?, ts, rowid FROM messages WHERE id = ?`)
     .run(priority ? 1 : 0, muted ? 1 : 0, message.id);
+  return true;
 };
 
 export const refreshUnreadVisibility = (db: SqliteDb, networkId: string) => {

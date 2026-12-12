@@ -24,6 +24,7 @@ import {
   PreferencesDialogContainer,
 } from './DesktopShellDialogContainers.js';
 import { DccTransfersButton } from './DccTransfers.js';
+import { Inbox } from './Inbox.js';
 import { AssistantIndexIndicator } from './AssistantIndexIndicator.js';
 import { DesktopShellLayout } from './DesktopShellLayout.js';
 import type { MediaVisibilityMode } from './media-visibility-settings.js';
@@ -138,6 +139,7 @@ export const DesktopShell = memo(function DesktopShell(props: DesktopShellProps)
     <DesktopShellLayout
       header={header}
       indexProgress={<AssistantIndexIndicator />}
+      inbox={<Inbox open={props.ui.inboxOpen} onOpenChange={props.ui.setInboxOpen} actions={props.actions} onOpenArchive={props.ui.openLogInspectorAt} />}
       fileTransfers={<DccTransfersButton open={fileTransfersOpen} onOpenChange={setFileTransfersOpen} />}
       commandPalette={commandPalette}
       onJumpChatToLatest={jumpChatToLatest}
@@ -188,6 +190,7 @@ export const DesktopShell = memo(function DesktopShell(props: DesktopShellProps)
       chat={
         <ChatPaneContainer
           actions={props.actions}
+          transcriptCovered={props.ui.inboxOpen || props.ui.logInspectorOpen}
           applyServerMessages={props.applyServerMessages}
           composer={props.composer}
           contactNotifications={props.contactNotifications}

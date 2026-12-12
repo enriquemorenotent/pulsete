@@ -1,5 +1,6 @@
 import { notFound } from './app-error.js';
 import type { ReadReceipt } from '../shared/protocol-chat.js';
+import type { InboxQuery } from '../shared/protocol-inbox.js';
 import type { RuntimeEvent } from './irc-types.js';
 import {
   clearRuntimeConversationBufferHistory,
@@ -52,6 +53,14 @@ export class RuntimeConversationService {
     return markRuntimeConversationBufferRead(this.options, bufferId, expected);
   }
 
+  markMessageRead(bufferId: string, messageId: string) {
+    const store = this.options.conversations;
+    if (store.getMessageById(messageId)?.bufferId !== bufferId) throw notFound('Message not found in conversation');
+    store.markMessageRead(bufferId, messageId);
+    const buffer = store.getBuffer(bufferId)!;
+    return { buffer, messages: [{ type: 'buffer.upsert' as const, buffer, onlyIfOpen: true as const }] };
+  }
+
   saveBufferNotes(bufferId: string, notes: string) {
     return saveRuntimeConversationBufferNotes(this.options, bufferId, notes);
   }
@@ -90,6 +99,10 @@ export class RuntimeConversationService {
 
   exportBufferHistory(bufferId: string) {
     return exportRuntimeConversationBufferHistory(this.options, bufferId);
+  }
+
+  listInbox(query: InboxQuery) {
+    return this.options.conversations.listInbox(query);
   }
 
   listPinnedMessages(bufferId: string) {

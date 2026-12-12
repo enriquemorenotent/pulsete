@@ -26,6 +26,37 @@ function setup() {
   return { store, actions, errors };
 }
 
+test('opening an inbox result selects and focuses the exact message in one update', async t => {
+  const { store, actions } = setup();
+  const target = makeMessage({ id: 'hit', bufferId: other.id, target: other.target });
+  t.mock.method(api, 'loadMessageHistoryWindow', async () => ({ ...windowAtPin, messages: [target], targetMessageId: target.id }));
+  const updates: Array<string | undefined> = [];
+  store.subscribe(() => updates.push(store.getState().transient.messageFocusRequest?.messageId));
+  const opening = actions.openInboxMessage(target, new AbortController().signal);
+  assert.deepEqual(store.getState().transient.selection, selection);
+  assert.equal(await opening, true);
+  assert.deepEqual(store.getState().transient.selection, { kind: 'buffer', bufferId: other.id });
+  assert.deepEqual(store.getState().domain.messages[other.id], [target]);
+  assert.deepEqual(updates, [target.id]);
+});
+
+test('cancelling an inbox jump or deleting its target leaves the current conversation alone', async t => {
+  const { store, actions, errors } = setup();
+  const target = makeMessage({ id: 'hit', bufferId: other.id, target: other.target });
+  t.mock.method(api, 'loadMessageHistoryWindow', async () => ({ ...windowAtPin, messages: [target], targetMessageId: target.id }));
+  const controller = new AbortController();
+  const cancelled = actions.openInboxMessage(target, controller.signal);
+  controller.abort();
+  assert.equal(await cancelled, false);
+  const removed = actions.openInboxMessage(target, new AbortController().signal);
+  store.dispatch({ type: 'remove-messages', networkId: other.networkId, target: other.target,
+    bufferId: other.id, messageIds: [target.id] });
+  assert.equal(await removed, false);
+  assert.deepEqual(store.getState().transient.selection, selection);
+  assert.deepEqual(store.getState().domain.messages[query.id], [recent]);
+  assert.deepEqual(errors, []);
+});
+
 test('a late assistant source cannot replace a newer pin jump, even when cancellation is ignored', async t => {
   const { store, actions } = setup();
   let release!: () => void;

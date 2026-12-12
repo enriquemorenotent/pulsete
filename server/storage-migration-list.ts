@@ -3,6 +3,7 @@ import { serverRulesSchemaSql } from './storage-server-rules.js';
 import { repairSelfQueryPeerIdentities } from './storage-query-peer-repair.js';
 import { migrateQueryRouting } from './storage-query-routing-migration.js';
 import { migrateUnreadMessages } from './storage-unread-migration.js';
+import { inboxSchemaVersion, migrateInbox } from './storage-inbox-migration.js';
 import { ensureNordVpnStorage } from './storage-nordvpn.js';
 import { accountImagesSchemaSql } from './storage-account-images.js';
 import { ensureWatchlistActivityStorage } from './storage-watchlist-activity.js';
@@ -233,4 +234,5 @@ export const storageMigrations: readonly StorageMigration[] = [
     ON messages(bufferId) WHERE kind IN ('line', 'action', 'notice') AND delivery = 'live' AND importBatchId IS NULL`);
   } },
   { version: recoveredDraftsSchemaVersion, apply: db => db.exec(recoveredDraftsSchemaSql) },
+  { version: inboxSchemaVersion, apply: migrateInbox },
 ];

@@ -11,7 +11,7 @@ export const listRuntimePinnedMessages = (
   options: RuntimeConversationServiceOptions,
   bufferId: string,
 ) => {
-  requireQueryBuffer(options, bufferId);
+  requirePinnableBuffer(options, bufferId);
   return { messages: options.conversations.listPinnedMessages(bufferId) };
 };
 
@@ -57,13 +57,13 @@ export const getRuntimePinnedMessageHistoryWindow = (
   };
 };
 
-const requireQueryBuffer = (
+const requirePinnableBuffer = (
   options: RuntimeConversationServiceOptions,
   bufferId: string,
 ) => {
   const buffer = getRequiredBuffer(options.conversations, bufferId);
-  if (buffer.kind !== 'query') {
-    throw badRequest('Only private-message text and action messages can be pinned');
+  if (buffer.kind === 'server') {
+    throw badRequest('Only private messages and channel messages can be pinned');
   }
   return buffer;
 };
@@ -73,10 +73,10 @@ const requirePinnableMessage = (
   bufferId: string,
   messageId: string,
 ) => {
-  const buffer = requireQueryBuffer(options, bufferId);
+  const buffer = requirePinnableBuffer(options, bufferId);
   const message = options.conversations.getMessageById(messageId);
   if (!message || message.bufferId !== buffer.id) {
-    throw notFound('Message not found in private message');
+    throw notFound('Message not found in conversation');
   }
   if (message.kind !== 'line' && message.kind !== 'action') {
     throw badRequest('Only text and action messages can be pinned');

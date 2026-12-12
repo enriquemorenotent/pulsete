@@ -6,6 +6,7 @@ import {
 } from '../shared/protocol-preferences.js';
 import type { SqliteDb } from './storage-sqlite.js';
 import { runInTransaction } from './storage-db.js';
+import { refreshInboxKeywords } from './storage-inbox-keywords.js';
 
 type PreferenceRow = {
   value: string;
@@ -26,11 +27,12 @@ export class StoragePreferencesRepository {
   }
 
   update(patch: WorkspacePreferencesPatch): WorkspacePreferences {
+    const previous = this.get();
     const preferences = this.removeMissingNetworkReferences(workspacePreferencesSchema.parse({
-      ...this.get(),
+      ...previous,
       ...patch,
     }));
-    this.write(preferences);
+    this.write(preferences, previous.inboxKeywords);
     return preferences;
   }
 
@@ -38,7 +40,7 @@ export class StoragePreferencesRepository {
     const parsed = this.removeMissingNetworkReferences(
       workspacePreferencesSchema.parse(preferences),
     );
-    this.write(parsed);
+    this.write(parsed, this.get().inboxKeywords);
     return parsed;
   }
 
@@ -61,9 +63,23 @@ export class StoragePreferencesRepository {
       FROM workspace_preferences WHERE id = 1`).get() as PreferenceRow | undefined;
   }
 
-  private write(preferences: WorkspacePreferences) {
-    this.db.prepare(`UPDATE workspace_preferences SET value = ?, updatedAt = ? WHERE id = 1`)
+  private write(preferences: WorkspacePreferences, priorKeywords = preferences.inboxKeywords) {
+    const save = () => this.db.prepare(`UPDATE workspace_preferences SET value = ?, updatedAt = ? WHERE id = 1`)
       .run(JSON.stringify(preferences), Date.now());
+    if (JSON.stringify(priorKeywords) === JSON.stringify(preferences.inboxKeywords)) {
+      save();
+      return;
+    }
+    // Legacy imports already have an outer transaction.
+    this.db.exec('SAVEPOINT inbox_preferences');
+    try {
+      save();
+      refreshInboxKeywords(this.db, preferences.inboxKeywords);
+      this.db.exec('RELEASE inbox_preferences');
+    } catch (error) {
+      this.db.exec('ROLLBACK TO inbox_preferences; RELEASE inbox_preferences');
+      throw error;
+    }
   }
 
   private removeMissingNetworkReferences(preferences: WorkspacePreferences) {

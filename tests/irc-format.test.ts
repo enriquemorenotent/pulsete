@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { parseIrcFormatting } from '../web/src/irc-format.js';
+import { parseIrcFormatting } from '../shared/irc-format.js';
 
 test('parses numeric colors and preserves the current background until cleared', () => {
   const runs = parseIrcFormatting(`plain \u000304,02red on blue \u000312light blue on blue\u0003 reset`);

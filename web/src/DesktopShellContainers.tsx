@@ -52,6 +52,7 @@ type SidebarContainerProps = SharedProps & {
 };
 
 type ChatContainerProps = Pick<SharedProps, 'actions'> & {
+  transcriptCovered: boolean;
   applyServerMessages: ApplyServerMessages;
   composer: ComposerStoreApi;
   contactNotifications: ContactNotificationsController;
@@ -132,6 +133,7 @@ export const ConnectionSidebarContainer = memo(function ConnectionSidebarContain
 
 export const ChatPaneContainer = memo(function ChatPaneContainer({
   actions,
+  transcriptCovered,
   applyServerMessages,
   composer,
   contactNotifications,
@@ -177,7 +179,7 @@ export const ChatPaneContainer = memo(function ChatPaneContainer({
   });
   const readMarkerRef = useSelectedBufferReadReceipt({
     applyServerMessages,
-    documentVisible,
+    documentVisible: documentVisible && !transcriptCovered,
     selectedBuffer: workspace.selectedBuffer,
     windowFocused,
     liveHistoryLoaded: selectedBufferHistory.liveHistoryLoaded,

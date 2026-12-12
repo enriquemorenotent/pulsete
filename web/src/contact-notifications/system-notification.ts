@@ -1,5 +1,5 @@
 import type { BufferState, ChatMessage } from '../../../shared/protocol-chat.js';
-import { getVisibleIrcText } from '../irc-format.js';
+import { getVisibleIrcText } from '../../../shared/irc-format.js';
 import type { NotificationOwner } from './notification-owner.js';
 
 export type ContactSystemNotificationHandle = {

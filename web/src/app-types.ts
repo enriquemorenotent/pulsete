@@ -42,6 +42,7 @@ export type NetworkManagerState = {
 export type AppDomainState = {
   phase: 'loading' | 'ready';
   gatewayStatus: GatewayStatus;
+  inboxUnread?: number;
   dcc?: DccState;
   networks: NetworkProfile[];
   friends: FriendState[];
@@ -87,6 +88,7 @@ export type State = {
 
 export type Action =
   | { type: 'snapshot'; snapshot: AppSnapshot }
+  | { type: 'inbox-unread'; count: number }
   | { type: 'gateway-connecting' }
   | { type: 'gateway-connected' }
   | { type: 'dcc-updated'; dcc: DccState }

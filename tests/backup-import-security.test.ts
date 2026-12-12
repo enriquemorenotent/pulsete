@@ -33,6 +33,13 @@ test('backup import rejects a current database with missing columns before repla
   }
 });
 
+test('backup import rejects a missing inbox index before replacing the workspace', async t => {
+  const context = await createBackupServer();
+  t.after(() => context.close());
+  const backup = createDamagedBackup(context, db => db.exec('DROP TABLE inbox_unread'));
+  await assertRejectedImportPreservesRuntime(context, backup, 400);
+});
+
 test('backup import rejects invalid relational data before replacement', async () => {
   const context = await createBackupServer();
   try {
@@ -80,6 +87,7 @@ test('backup import migrates a valid older candidate before replacement', async 
     const backup = createDamagedBackup(context, (db, envelope) => {
       db.exec(`
         DROP INDEX IF EXISTS idx_messages_buffer_pinned;
+        DROP INDEX IF EXISTS idx_inbox_saved;
         ALTER TABLE messages DROP COLUMN pinnedAt;
         PRAGMA user_version = 30;
       `);

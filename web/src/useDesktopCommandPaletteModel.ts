@@ -40,6 +40,7 @@ type DesktopCommandPaletteModelParams = {
     | 'closeCommandPalette'
     | 'commandPaletteOpen'
     | 'openLogInspector'
+    | 'setInboxOpen'
     | 'openCommandPalette'
     | 'openPreferences'
   >;
@@ -165,6 +166,7 @@ export function useDesktopCommandPaletteModel({
       },
       openPreferences: ui.openPreferences,
       openLogInspector: ui.openLogInspector,
+      openInbox: () => ui.setInboxOpen(true),
       openNetworkManager: () => dispatch({ type: 'open-network-manager' }),
       openChannelList: () => { void actions.openChannelList(); },
       toggleCurrentChannelAutoJoin: () => { void actions.toggleCurrentChannelAutoJoin(); },
@@ -184,6 +186,7 @@ export function useDesktopCommandPaletteModel({
       selectableNetworksById,
       ui.openPreferences,
       ui.openLogInspector,
+      ui.setInboxOpen,
     ],
   );
 

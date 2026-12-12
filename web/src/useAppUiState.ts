@@ -1,5 +1,6 @@
 import { useCallback, useRef, useState } from 'react';
 import type { SocketHandle } from './client.js';
+import type { InboxItem } from '../../shared/protocol-inbox.js';
 
 export type AppTransientUiState = {
   closeCommandPalette: () => void;
@@ -7,7 +8,11 @@ export type AppTransientUiState = {
   closePreferences: () => void;
   commandPaletteOpen: boolean;
   didAutoOpenManagerRef: { current: boolean };
+  inboxOpen: boolean;
+  setInboxOpen: (open: boolean) => void;
   logInspectorOpen: boolean;
+  logInspectorTarget?: InboxItem;
+  openLogInspectorAt: (item: InboxItem) => void;
   openCommandPalette: () => void;
   openLogInspector: () => void;
   openPreferences: () => void;
@@ -29,16 +34,18 @@ export const parseHideOfflineFriendsPreference = (
 
 export function useAppUiState(): AppTransientUiState {
   const [commandPaletteOpen, setCommandPaletteOpen] = useState(false);
-  const [logInspectorOpen, setLogInspectorOpen] = useState(false);
+  const [inboxOpen, setInboxOpen] = useState(false);
+  const [logInspector, setLogInspector] = useState<{ target?: InboxItem } | null>(null);
   const [preferencesOpen, setPreferencesOpen] = useState(false);
   const socketRef = useRef<SocketHandle | null>(null);
   const didAutoOpenManagerRef = useRef(false);
 
   const closeCommandPalette = useCallback(() => setCommandPaletteOpen(false), []);
-  const closeLogInspector = useCallback(() => setLogInspectorOpen(false), []);
+  const closeLogInspector = useCallback(() => setLogInspector(null), []);
   const closePreferences = useCallback(() => setPreferencesOpen(false), []);
   const openCommandPalette = useCallback(() => setCommandPaletteOpen(true), []);
-  const openLogInspector = useCallback(() => setLogInspectorOpen(true), []);
+  const openLogInspector = useCallback(() => setLogInspector({}), []);
+  const openLogInspectorAt = useCallback((target: InboxItem) => setLogInspector({ target }), []);
   const openPreferences = useCallback(() => setPreferencesOpen(true), []);
 
   return {
@@ -47,7 +54,11 @@ export function useAppUiState(): AppTransientUiState {
     closePreferences,
     commandPaletteOpen,
     didAutoOpenManagerRef,
-    logInspectorOpen,
+    inboxOpen,
+    setInboxOpen,
+    logInspectorOpen: logInspector !== null,
+    logInspectorTarget: logInspector?.target,
+    openLogInspectorAt,
     openCommandPalette,
     openLogInspector,
     openPreferences,

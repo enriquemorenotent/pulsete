@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { aiAssistantSelectionSchema } from './protocol-ai.js';
+import { inboxKeywordsSchema } from './protocol-inbox.js';
 import { networkUserIdentitySchema } from './user-identity.js';
 
 export const contactNotificationSoundSchema = z.enum(['chirp', 'bell', 'glass']);
@@ -72,6 +73,7 @@ export const workspacePreferencesSchema = z.object({
   developerMode: z.boolean().default(false),
   externalAvatarsEnabled: z.boolean().default(false),
   hideOfflineFriends: z.boolean().default(false),
+  inboxKeywords: inboxKeywordsSchema.default([]),
   leftSidebarWidth: sidebarWidthSchema.default(defaultSidebarWidth),
   rightSidebarWidth: sidebarWidthSchema.default(defaultSidebarWidth),
   serverSidebarAccordions: z.record(z.string(), serverSidebarAccordionStateSchema).default({}),
@@ -89,6 +91,7 @@ export const workspacePreferencesPatchSchema = z.object({
   developerMode: z.boolean().optional(),
   externalAvatarsEnabled: z.boolean().optional(),
   hideOfflineFriends: z.boolean().optional(),
+  inboxKeywords: inboxKeywordsSchema.optional(),
   leftSidebarWidth: sidebarWidthSchema.optional(),
   rightSidebarWidth: sidebarWidthSchema.optional(),
   serverSidebarAccordions: z.record(z.string(), serverSidebarAccordionStateSchema).optional(),

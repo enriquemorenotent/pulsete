@@ -39,8 +39,21 @@ export const createRuntimeServices = (store: RuntimeStore, pickDccFile?: PickDcc
 
   const socketHub = new RuntimeSocketHub();
   const revisions = new RuntimeRevisionStream();
+  let inboxUnread = store.conversations.countInboxUnread();
   const publish = (message: ServerMessage | readonly ServerMessage[]) => {
     const messages = revisions.stamp(Array.isArray(message) ? message : [message]);
+    // Closed conversations don't appear in the workspace snapshot. Send the
+    // global count in the same revision stream as the changes that affect it.
+    const change = messages.find(entry => entry.type === 'buffer.upsert' || entry.type === 'message.remove'
+      || entry.type === 'buffer.remove' || entry.type === 'network.remove' || entry.type === 'preferences.updated'
+      || entry.type === 'muted-nick.upsert' || entry.type === 'muted-nick.remove');
+    if (change) {
+      const count = store.conversations.countInboxUnread();
+      if (count !== inboxUnread) {
+        inboxUnread = count;
+        change.inboxUnread = count;
+      }
+    }
     for (const entry of messages) {
       socketHub.broadcast(entry);
     }
@@ -141,11 +154,15 @@ export const createRuntimeServices = (store: RuntimeStore, pickDccFile?: PickDcc
     attachSocket: (ws) => socketHub.attach(ws),
     detachSocket: (ws) => socketHub.detach(ws),
     publish,
-    snapshot: () => ({
-      ...createRuntimeSnapshot(store.snapshotSource, connectionManager),
-      ...(pickDccFile ? { dcc: dcc.snapshot() } : {}),
-      sync: revisions.current(),
-    }),
+    snapshot: () => {
+      inboxUnread = store.conversations.countInboxUnread();
+      return {
+        ...createRuntimeSnapshot(store.snapshotSource, connectionManager),
+        inboxUnread,
+        ...(pickDccFile ? { dcc: dcc.snapshot() } : {}),
+        sync: revisions.current(),
+      };
+    },
     close: () => {
       closing = true;
       dcc.close();
@@ -187,6 +204,7 @@ export const createRuntimeServices = (store: RuntimeStore, pickDccFile?: PickDcc
       return publishMutation(conversationsService.clearBufferHistory(bufferId));
     },
     markBufferRead: (bufferId, expected) => publishMutation(conversationsService.markBufferRead(bufferId, expected)),
+    markMessageRead: (bufferId, messageId) => publishMutation(conversationsService.markMessageRead(bufferId, messageId)),
     saveBufferNotes: (bufferId, notes) => publishMutation(conversationsService.saveBufferNotes(bufferId, notes)),
     history: (bufferId, limit, beforeMessageId) => conversationsService.listBufferHistory(bufferId, limit, beforeMessageId),
     searchHistory: (bufferId, query, limit) => conversationsService.searchBufferHistory(bufferId, query, limit),
@@ -195,6 +213,7 @@ export const createRuntimeServices = (store: RuntimeStore, pickDccFile?: PickDcc
     listLogSources: (filters, limit) => conversationsService.listLogSources(filters, limit),
     exportHistory: (bufferId) => conversationsService.exportBufferHistory(bufferId),
     listPinnedMessages: (bufferId) => conversationsService.listPinnedMessages(bufferId),
+    listInbox: (query) => conversationsService.listInbox(query),
     setMessagePinned: (bufferId, messageId, pinned) =>
       publishMutation(conversationsService.setMessagePinned(bufferId, messageId, pinned)),
     pinnedMessageHistoryWindow: (bufferId, messageId) =>
@@ -281,11 +300,13 @@ export const createRuntimeServices = (store: RuntimeStore, pickDccFile?: PickDcc
       close: conversations.closeBuffer,
       clearHistory: conversations.clearBufferHistory,
       markRead: conversations.markBufferRead,
+      markMessageRead: conversations.markMessageRead,
       saveNotes: conversations.saveBufferNotes,
       history: conversations.history,
       searchHistory: conversations.searchHistory,
       exportHistory: conversations.exportHistory,
       listPinnedMessages: conversations.listPinnedMessages,
+      listInbox: conversations.listInbox,
       setMessagePinned: conversations.setMessagePinned,
       pinnedMessageHistoryWindow: conversations.pinnedMessageHistoryWindow,
     },

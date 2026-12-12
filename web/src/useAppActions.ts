@@ -20,6 +20,7 @@ import type { AppStoreApi } from './app-store.js';
 
 type CreateAppActionsParams = {
   subscribeActions?: AppStoreApi['subscribeActions'];
+  batch?: AppStoreApi['batch'];
   applyServerMessages: ApplyServerMessages;
   getConversation?: AppActionContext['getConversation'];
   getDraft: AppActionContext['getDraft'];
@@ -76,7 +77,7 @@ export const createAppActions = (params: CreateAppActionsParams) => {
     }),
     ...createPreferenceActions(actionContext),
     ...mutedNickActions,
-    ...createMessagePinActions({ ...actionContext, subscribeActions: params.subscribeActions }),
+    ...createMessagePinActions({ ...actionContext, subscribeActions: params.subscribeActions, batch: params.batch }),
     ...createChatActions({
       ...actionContext,
       ...gateway,

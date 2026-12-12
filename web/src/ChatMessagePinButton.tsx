@@ -37,7 +37,7 @@ export function ChatMessagePinButton(props: {
       size="icon"
       aria-label={pinned ? 'Unpin message' : 'Pin message'}
       aria-pressed={pinned}
-      title={pinned ? 'Unpin message' : 'Pin message'}
+      title={pinned ? 'Unpin message' : 'Pin message for later in Inbox'}
       disabled={pending}
       className={cn(
         'absolute right-1 top-1 z-10 size-7 bg-background/80 shadow-sm backdrop-blur-sm transition-opacity',

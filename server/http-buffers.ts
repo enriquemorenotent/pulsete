@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { badRequest } from './app-error.js';
 import { historyWindowLimit, readReceiptSchema } from '../shared/protocol-chat.js';
+import { inboxFilters, inboxPageSize } from '../shared/protocol-inbox.js';
 import { networkUserIdentitySchema } from '../shared/user-identity.js';
 import {
   normalizeHistorySearchLimit,
@@ -25,7 +26,23 @@ const bufferNotesInputSchema = z.object({
   notes: z.string(),
 });
 
+const inboxQuerySchema = z.object({
+  filter: z.enum(inboxFilters).default('all'),
+  beforeTs: z.coerce.number().int().safe().optional(),
+  beforeId: z.string().min(1).optional(),
+  limit: z.coerce.number().int().min(1).max(inboxPageSize).default(inboxPageSize),
+}).strict();
+
 export const handleBufferRoutes = async ({ req, res, pathname, url, context }: RouteArgs) => {
+  if (pathname === '/api/inbox' && req.method === 'GET') {
+    const query = inboxQuerySchema.safeParse(Object.fromEntries(url.searchParams));
+    if (!query.success) throw badRequest('Invalid inbox request');
+    const { filter, limit, beforeTs, beforeId } = query.data;
+    if ((beforeTs === undefined) !== (beforeId === undefined)) throw badRequest('Incomplete inbox cursor');
+    const before = beforeTs !== undefined && beforeId !== undefined ? { ts: beforeTs, id: beforeId } : undefined;
+    writeJson(res, 200, context.buffers.listInbox({ filter, limit, before }));
+    return true;
+  }
   const channelMatch = pathname.match(/^\/api\/networks\/([^/]+)\/channels$/);
   if (channelMatch && req.method === 'POST') {
     const networkId = decodeRouteParam(channelMatch[1]);
@@ -55,6 +72,12 @@ export const handleBufferRoutes = async ({ req, res, pathname, url, context }: R
     const result = z.object({ expected: readReceiptSchema.optional() }).safeParse(await readJson(req));
     if (!result.success) throw badRequest('Invalid read receipt');
     writeJson(res, 200, context.buffers.markRead(decodeRouteParam(readMatch[1]), result.data.expected));
+    return true;
+  }
+
+  const messageRead = pathname.match(/^\/api\/buffers\/([^/]+)\/messages\/([^/]+)\/read$/);
+  if (messageRead && req.method === 'POST') {
+    writeJson(res, 200, context.buffers.markMessageRead(decodeRouteParam(messageRead[1]), decodeRouteParam(messageRead[2])));
     return true;
   }
 

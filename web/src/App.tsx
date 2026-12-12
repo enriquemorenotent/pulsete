@@ -56,6 +56,7 @@ function App() {
         getDraft: composer.getDraft,
         getState: store.getState,
         subscribeActions: store.subscribeActions,
+        batch: store.batch,
         dispatch: store.dispatch,
         socketRef: ui.socketRef,
         setDraft: (value, contextKey) =>

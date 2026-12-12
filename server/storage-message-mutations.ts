@@ -2,6 +2,7 @@ import { getServerRules } from './storage-server-rules.js';
 import { isServerChannel, type IrcServerRules } from '../shared/irc-server-rules.js';
 import { upsertQueryPeerIdentity } from './storage-query-identities.js';
 import { recordUnreadMessage, type MessageAttention } from './storage-unread.js';
+import { recordInboxKeyword } from './storage-inbox-keywords.js';
 import type { SqliteDb } from './storage-sqlite.js';
 import {
   normalizeStoredAttribution,
@@ -55,7 +56,9 @@ export const appendMessage = (
     attribution.self ? 1 : 0,
     input.ts,
   );
-  recordUnreadMessage(db, { ...input, self: attribution.self }, bufferId, attention);
+  if (recordUnreadMessage(db, { ...input, self: attribution.self }, bufferId, attention)) {
+    recordInboxKeyword(db, input);
+  }
   return lookup(input.id)!;
 };
 

@@ -42,6 +42,7 @@ export type RuntimeConversationMutations = {
   closeBuffer(bufferId: string): { buffer: BufferState; messages: readonly ServerMessage[] };
   clearBufferHistory(bufferId: string): { buffer: BufferState; messages: readonly ServerMessage[] };
   markBufferRead: RuntimeConversationService['markBufferRead'];
+  markMessageRead: RuntimeConversationService['markMessageRead'];
   saveBufferNotes: RuntimeConversationService['saveBufferNotes'];
   history: RuntimeConversationService['listBufferHistory'];
   searchHistory: RuntimeConversationService['searchBufferHistory'];
@@ -50,6 +51,7 @@ export type RuntimeConversationMutations = {
   listLogSources: RuntimeConversationService['listLogSources'];
   exportHistory(bufferId: string): ReturnType<RuntimeConversationService['exportBufferHistory']>;
   listPinnedMessages: RuntimeConversationService['listPinnedMessages'];
+  listInbox: RuntimeConversationService['listInbox'];
   setMessagePinned: RuntimeConversationService['setMessagePinned'];
   pinnedMessageHistoryWindow: RuntimeConversationService['getPinnedMessageHistoryWindow'];
 };
@@ -142,11 +144,13 @@ export type RuntimeHttpApi = {
     close: RuntimeConversationMutations['closeBuffer'];
     clearHistory: RuntimeConversationMutations['clearBufferHistory'];
     markRead: RuntimeConversationMutations['markBufferRead'];
+    markMessageRead: RuntimeConversationMutations['markMessageRead'];
     saveNotes: RuntimeConversationMutations['saveBufferNotes'];
     history: RuntimeConversationMutations['history'];
     searchHistory: RuntimeConversationMutations['searchHistory'];
     exportHistory: RuntimeConversationMutations['exportHistory'];
     listPinnedMessages: RuntimeConversationMutations['listPinnedMessages'];
+    listInbox: RuntimeConversationMutations['listInbox'];
     setMessagePinned: RuntimeConversationMutations['setMessagePinned'];
     pinnedMessageHistoryWindow: RuntimeConversationMutations['pinnedMessageHistoryWindow'];
   };

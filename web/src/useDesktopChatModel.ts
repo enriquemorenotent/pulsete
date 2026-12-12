@@ -190,7 +190,7 @@ export function useDesktopChatModel({
       onReturnToLatest: selectedBufferId
         ? () => actions.returnBufferToLatest(selectedBufferId)
         : undefined,
-      canPinMessages: Boolean(selectedQueryBuffer),
+      canPinMessages: canUseBufferHistoryTools,
       onSetMessagePinned: actions.setMessagePinned,
       channelList,
       channelListNetwork,

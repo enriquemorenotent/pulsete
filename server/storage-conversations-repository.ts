@@ -53,6 +53,8 @@ import type { LogSourceKind } from '../shared/protocol-chat.js';
 import type { BufferInput, ChannelInput, MessageInput, MessageSearchFilters } from './storage-types.js';
 import type { NetworkUserIdentity } from '../shared/user-identity.js';
 import { listPinnedMessages, setMessagePinned } from './storage-message-pins.js';
+import { countInboxUnread, listInbox } from './storage-inbox.js';
+import type { InboxQuery } from '../shared/protocol-inbox.js';
 
 export class StorageConversationsRepository {
   constructor(private readonly db: SqliteDb) {}
@@ -101,6 +103,10 @@ export class StorageConversationsRepository {
 
   markBufferRead(bufferId: string, input: { lastReadTs: number | null; lastReadMessageId: string | null }) {
     runInTransaction(this.db, () => markBufferRead(this.db, bufferId, input));
+  }
+
+  markMessageRead(bufferId: string, messageId: string) {
+    this.db.prepare('DELETE FROM unread_messages WHERE bufferId = ? AND messageId = ?').run(bufferId, messageId);
   }
 
   removeBuffer(bufferId: string) {
@@ -197,6 +203,14 @@ export class StorageConversationsRepository {
 
   getMessageWindowPage(messageId: string, before: number, after: number) {
     return getMessageWindowPage(this.db, messageId, before, after);
+  }
+
+  listInbox(query: InboxQuery) {
+    return listInbox(this.db, query);
+  }
+
+  countInboxUnread() {
+    return countInboxUnread(this.db);
   }
 
   listPinnedMessages(bufferId: string) {

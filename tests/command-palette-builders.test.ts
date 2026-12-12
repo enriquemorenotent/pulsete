@@ -32,6 +32,7 @@ test('command palette builds buffers, watchlist entries, and current-buffer acti
       'buffers:#pending',
       'friends:Joby',
       'actions:Preferences',
+      'actions:Open inbox',
       'actions:Search chat history',
       'actions:Networks',
       'actions:List Channels',
@@ -67,6 +68,7 @@ test('command palette promotes unread buffers into a top section without duplica
       'buffers:#pending',
       'friends:Joby',
       'actions:Preferences',
+      'actions:Open inbox',
       'actions:Search chat history',
       'actions:Networks',
       'actions:List Channels',
@@ -198,6 +200,7 @@ test('command palette action dispatcher routes each action to the matching handl
     selectPendingChannel: (networkId: string, channel: string) => { calls.push(`pending:${networkId}:${channel}`); },
     selectFriend: async (friendId: string) => { calls.push(`friend:${friendId}`); },
     openPreferences: () => { calls.push('preferences'); },
+    openInbox: () => { calls.push('inbox'); },
     openLogInspector: () => { calls.push('logs'); },
     openNetworkManager: () => { calls.push('network-manager'); },
     openChannelList: () => { calls.push('channel-list'); },
@@ -214,6 +217,7 @@ test('command palette action dispatcher routes each action to the matching handl
     handlers,
   );
   await runCommandPaletteAction({ kind: 'open-preferences' }, handlers);
+  await runCommandPaletteAction({ kind: 'open-inbox' }, handlers);
   await runCommandPaletteAction({ kind: 'open-log-inspector' }, handlers);
   await runCommandPaletteAction({ kind: 'select-friend', friendId: friend.id }, handlers);
 
@@ -221,6 +225,7 @@ test('command palette action dispatcher routes each action to the matching handl
     `pending:${network.id}:#pending`,
     `download:${channelBuffer.id}`,
     'preferences',
+    'inbox',
     'logs',
     `friend:${friend.id}`,
   ]);

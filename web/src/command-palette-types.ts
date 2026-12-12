@@ -16,6 +16,7 @@ export type CommandPaletteAction =
   | { kind: 'select-friend'; friendId: string }
   | { kind: 'open-preferences' }
   | { kind: 'open-log-inspector' }
+  | { kind: 'open-inbox' }
   | { kind: 'open-network-manager' }
   | { kind: 'open-channel-list' }
   | { kind: 'toggle-current-channel-autojoin' }
@@ -55,6 +56,7 @@ export type CommandPaletteActionHandlers = {
   selectFriend: (friendId: string) => void | Promise<void>;
   openPreferences: () => void;
   openLogInspector: () => void;
+  openInbox: () => void;
   openNetworkManager: () => void;
   openChannelList: () => void | Promise<void>;
   toggleCurrentChannelAutoJoin: () => void | Promise<void>;

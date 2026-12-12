@@ -1,6 +1,7 @@
 import { requestJson as apiRequest, requestResponse } from './api-request.js';
 import type { WatchlistActivity } from '../../shared/watchlist-activity.js';
 import { historySearchLimit, historyWindowLimit } from '../../shared/protocol-chat.js';
+import type { InboxPage, InboxQuery } from '../../shared/protocol-inbox.js';
 import type { ServerMessage } from '../../shared/protocol-messages.js';
 import type {
   BufferHistorySearchPayload,
@@ -152,6 +153,14 @@ export const api = {
       { signal: init?.signal },
     );
   },
+  loadInbox: ({ filter, limit, before }: InboxQuery, signal?: AbortSignal) => {
+    const params = new URLSearchParams({ filter, limit: String(limit) });
+    if (before) {
+      params.set('beforeTs', String(before.ts));
+      params.set('beforeId', before.id);
+    }
+    return apiRequest<InboxPage>(`/api/inbox?${params}`, { signal });
+  },
   loadPinnedMessages: (bufferId: string, init?: Pick<RequestInit, 'signal'>) =>
     apiRequest<{ messages: ChatMessage[] }>(
       `/api/buffers/${encodeURIComponent(bufferId)}/pins`,
@@ -239,6 +248,11 @@ export const api = {
         method: 'DELETE',
         body: '{}',
       },
+    ),
+  markMessageRead: (bufferId: string, messageId: string) =>
+    apiRequest<{ buffer: BufferState; messages: ServerMessage[] }>(
+      `/api/buffers/${encodeURIComponent(bufferId)}/messages/${encodeURIComponent(messageId)}/read`,
+      { method: 'POST', body: '{}' },
     ),
   markBufferRead: (bufferId: string, init?: Pick<RequestInit, 'signal'>, expected?: ReadReceipt) =>
     apiRequest<{ buffer: BufferState; messages: ServerMessage[] }>(`/api/buffers/${bufferId}/read`, {

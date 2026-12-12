@@ -5,6 +5,7 @@ import type { Action } from './app-types.js';
 type Dispatch = (action: Action) => void;
 
 export function dispatchInboundServerMessage(message: ServerMessage, dispatch: Dispatch) {
+  if (message.inboxUnread !== undefined) dispatch({ type: 'inbox-unread', count: message.inboxUnread });
   for (const action of toActions(message)) {
     dispatch(action);
   }

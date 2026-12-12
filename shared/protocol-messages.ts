@@ -33,6 +33,7 @@ const baseClientSchema = z.object({
 
 const baseServerSchema = baseClientSchema.extend({
   mutationId: z.string().optional(),
+  inboxUnread: z.number().int().nonnegative().optional(),
   sync: stateRevisionSchema.optional(),
 });
 

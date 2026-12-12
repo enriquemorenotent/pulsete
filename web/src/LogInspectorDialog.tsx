@@ -1,4 +1,5 @@
 import { LatestRequest } from './latest-request.js';
+import type { InboxItem } from '../../shared/protocol-inbox.js';
 import {
   useEffect,
   useRef,
@@ -36,6 +37,7 @@ export type { LogInspectorDialogBodyProps } from './LogInspectorDialogBody.js';
 
 type LogInspectorDialogProps = {
   open: boolean;
+  initialTarget?: InboxItem;
   networks: NetworkProfile[];
   mutedNicks: MutedNickState[];
   nickEmojis: NickEmojiState[];
@@ -104,9 +106,15 @@ export function LogInspectorDialog(props: LogInspectorDialogProps) {
       ? scheduleAnimationFrameFocus(window, inputRef)
       : undefined;
     if (props.open) {
+      const target = props.initialTarget;
+      if (target) {
+        setActiveMode('sources');
+        setNetworkValue(target.message.networkId);
+        openMessage(target.message, target.conversation);
+      }
       void loadSources({
         kindValue: allSourceKindsValue,
-        network: allNetworksValue,
+        network: target?.message.networkId ?? allNetworksValue,
         queryText: '',
       });
     }
@@ -117,7 +125,7 @@ export function LogInspectorDialog(props: LogInspectorDialogProps) {
     };
     // Reset everything only when the dialog opens/closes.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [props.open]);
+  }, [props.open, props.initialTarget]);
 
   const loadSources = async ({
     kindValue = sourceKindValue,
@@ -256,16 +264,18 @@ export function LogInspectorDialog(props: LogInspectorDialogProps) {
     setActiveMode('search');
     inputRef.current?.focus();
   };
-  const selectResult = (id: string) => {
-    const message = search.state.results.find((result) => result.message.id === id)?.message;
-    if (!message) return;
+  const openMessage = (message: ChatMessage, kind?: 'query' | 'channel') => {
     const source = sourceState.sources.find((item) => item.buffer.id === message.bufferId) ?? {
-      buffer: { id: message.bufferId, networkId: message.networkId, target: message.target, kind: message.target.startsWith('#') ? 'channel' : 'query', unread: 0, priorityUnread: 0, lastReadTs: null, lastReadMessageId: null },
+      buffer: { id: message.bufferId, networkId: message.networkId, target: message.target, kind: kind ?? (message.target.startsWith('#') ? 'channel' : 'query'), unread: 0, priorityUnread: 0, lastReadTs: null, lastReadMessageId: null },
       aliases: [], open: false, messageCount: 0, firstMessageTs: message.ts, lastMessageTs: message.ts,
     } as LogSource;
     setSelectedSource(source);
-    setExpandedMessageId(id);
-    void loadSourceHistory(source, undefined, id);
+    setExpandedMessageId(message.id);
+    void loadSourceHistory(source, undefined, message.id);
+  };
+  const selectResult = (id: string) => {
+    const message = search.state.results.find((result) => result.message.id === id)?.message;
+    if (message) openMessage(message);
   };
 
   return (
