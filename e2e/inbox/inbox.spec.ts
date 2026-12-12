@@ -77,7 +77,7 @@ test('keywords include older unread messages and a jump keeps the correct networ
   for (let i = 0; i < 310; i++) add('later-' + i, beta.id, room.name, 'Another line ' + i);
   const { toolbar, rows, row, tab, dialog } = await open(page);
   await expect(rows).toHaveCount(3);
-  await expect(tab('All')).toBeFocused();
+  await expect(tab('Unread')).toBeFocused();
   await page.keyboard.press('ArrowRight');
   await expect(tab('Private')).toHaveAttribute('aria-selected', 'true');
   await expect(rows).toHaveCount(2);
@@ -89,6 +89,10 @@ test('keywords include older unread messages and a jump keeps the correct networ
   await input.press('Enter');
   await expect(row('next release').locator('mark')).toHaveText('release');
   await expect(dialog).toContainText('4 unread');
+  await expect(tab('Unread')).toHaveAccessibleDescription('4 unread');
+  await expect(tab('Private')).toHaveAccessibleDescription('2 unread');
+  await expect(tab('Mentions')).toHaveAccessibleDescription('1 unread');
+  await expect(tab('Keywords')).toHaveAccessibleDescription('1 unread');
   await input.fill('release');
   await input.press('Enter');
   await expect(dialog.getByRole('alert')).toHaveText('You already have this keyword.');
@@ -122,6 +126,8 @@ test('read and pin actions update a live inbox and archived messages open withou
   await expect(rows).toHaveCount(3);
   await row('Hello on Alpha').getByRole('button', { name: 'Mark as read' }).click();
   await expect(dialog).toContainText('2 unread');
+  await expect(row('Hello on Alpha')).toHaveCount(0);
+  await expect(tab('Saved')).toHaveAccessibleDescription('1 saved');
   await tab('Saved').click();
   await row('Hello on Alpha').getByRole('button', { name: 'Unpin message' }).click();
   await expect(dialog.getByText('No saved messages')).toBeVisible();
@@ -201,4 +207,101 @@ test('a failed inbox load can retry and highlights only whole keyword matches', 
   await expect(row('caterpillar').locator('mark')).toHaveText(['NEW VERSION']);
   await dialog.getByRole('button', { name: 'Remove keyword new version' }).click();
   await expect(dialog.getByText('No unread keyword matches')).toBeVisible();
+});
+
+test('opening Inbox resets the tab and page, and removing the last older item returns to unread messages', async ({ app, page }) => {
+  const { alpha, add } = seed(app);
+  for (let i = 1; i <= 38; i++) add('dm-' + i, alpha.id, 'alice', 'Newer note ' + i);
+  const { toolbar, dialog, rows, row, tab } = await open(page);
+  const older = dialog.getByRole('button', { name: 'Older' });
+  await expect(tab('Unread')).toHaveAccessibleDescription('41 unread');
+  await older.click();
+  await expect(rows).toHaveCount(1);
+  await page.keyboard.press('Escape');
+  await toolbar.click();
+  await expect(rows).toHaveCount(40);
+  await expect(rows.first()).toContainText('Newer note 38');
+  await older.click();
+  await row('Hello on Alpha').getByRole('button', { name: 'Mark as read' }).click();
+  await expect(rows).toHaveCount(40);
+  await expect(tab('Unread')).toHaveAccessibleDescription('40 unread');
+  await expect(older).toHaveCount(0);
+  await tab('Saved').click();
+  await expect(dialog.getByText('No saved messages')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await page.keyboard.press('Control+k');
+  const search = page.getByRole('textbox', { name: 'Search command palette' });
+  await search.fill('inbox');
+  await search.press('Enter');
+  await expect(tab('Unread')).toBeFocused();
+  await expect(rows.first()).toContainText('Newer note 38');
+});
+
+test('keyword changes on an older page show the newest matches and full tab counts', async ({ app, page }) => {
+  const { beta, room, add } = seed(app);
+  app.storage.preferences.update({ inboxKeywords: ['incident'] });
+  for (let i = 1; i <= 42; i++) add('incident-' + i, beta.id, room.name, 'Incident ' + i);
+  add('update', beta.id, room.name, 'tester: please check the forecast');
+  const { tab, dialog, rows, row } = await open(page);
+  await tab('Keywords').click();
+  await dialog.getByRole('button', { name: 'Older' }).click();
+  await expect(rows).toHaveCount(2);
+  await expect(tab('Keywords')).toHaveAccessibleDescription('42 unread');
+  await dialog.getByRole('button', { name: 'Manage keywords' }).click();
+  const input = dialog.getByRole('textbox', { name: 'New keyword' });
+  await input.fill('forecast');
+  await input.press('Enter');
+  await expect(row('check the forecast')).toHaveCount(1);
+  await expect(tab('Keywords')).toHaveAccessibleDescription('43 unread');
+  await expect(tab('Unread')).toHaveAccessibleDescription('46 unread');
+  await expect(tab('Mentions')).toHaveAccessibleDescription('2 unread');
+  await dialog.getByRole('button', { name: 'Remove keyword incident' }).click();
+  await expect(rows).toHaveCount(1);
+  await expect(tab('Unread')).toHaveAccessibleDescription('4 unread');
+  await expect(tab('Keywords')).toHaveAccessibleDescription('1 unread');
+});
+
+test('keyboard actions stay on the next row, then the previous row and finally the active tab', async ({ app, page }) => {
+  seed(app);
+  const { row, rows, tab } = await open(page);
+  const check = (text: string) => row(text).getByRole('button', { name: 'Mark as read' });
+  await row('Hello on Beta').getByRole('button', { name: 'Pin for later' }).press('Enter');
+  await expect(tab('Saved')).toHaveAccessibleDescription('1 saved');
+  await check('Hello on Beta').press('Enter');
+  await expect(check('Hello on Alpha')).toBeFocused();
+  await page.keyboard.press('Space');
+  await expect(check('can you review')).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(rows).toHaveCount(0);
+  await expect(tab('Unread')).toBeFocused();
+  await tab('Saved').click();
+  await row('Hello on Beta').getByRole('button', { name: 'Unpin message' }).press('Enter');
+  await expect(rows).toHaveCount(0);
+  await expect(tab('Saved')).toBeFocused();
+  await expect(tab('Saved')).toHaveAccessibleDescription('0 saved');
+});
+
+test('a pending read keeps its focus until the user moves it elsewhere', async ({ app, page }) => {
+  seed(app);
+  const { dialog, row, rows } = await open(page);
+  let release!: () => void;
+  const pending = new Promise<void>(resolve => { release = resolve; });
+  let requests = 0;
+  await page.route('**/messages/second/read', async route => {
+    requests++;
+    await pending;
+    await route.fallback();
+  });
+  const check = row('Hello on Beta').getByRole('button', { name: 'Mark as read' });
+  const manage = dialog.getByRole('button', { name: 'Manage keywords' });
+  try {
+    await check.press('Enter');
+    await expect(check).toBeDisabled();
+    await expect(check).toBeFocused();
+    await page.keyboard.press('Enter');
+    await manage.focus();
+  } finally { release(); }
+  await expect(rows).toHaveCount(2);
+  await expect(manage).toBeFocused();
+  expect(requests).toBe(1);
 });

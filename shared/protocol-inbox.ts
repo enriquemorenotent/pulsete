@@ -1,7 +1,10 @@
 import { z } from 'zod';
 import type { ChatMessage } from './protocol-chat.js';
 
-export const inboxFilters = ['all', 'direct', 'mentions', 'keywords', 'saved'] as const;
+export const inboxTabs = ['unread', 'direct', 'mentions', 'keywords', 'saved'] as const;
+export type InboxTab = typeof inboxTabs[number];
+// Keep the combined view available to older clients.
+export const inboxFilters = [...inboxTabs, 'all'] as const;
 export type InboxFilter = typeof inboxFilters[number];
 export const inboxPageSize = 40;
 
@@ -20,6 +23,7 @@ export type InboxPage = {
   items: InboxItem[];
   next: InboxCursor | null;
   unreadCount: number;
+  counts: Record<InboxTab, number>;
 };
 
 export const maxInboxKeywords = 32;

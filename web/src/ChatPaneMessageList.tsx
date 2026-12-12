@@ -1,6 +1,7 @@
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { BufferState, ChannelUserState, ChatMessage, MutedNickState, NickEmojiState } from '../../shared/protocol-chat.js';
 import type { NetworkUserIdentity } from '../../shared/user-identity.js';
+import type { ReadMarkerRef } from './transcript/read-receipt.js';
 import {
   captureUnreadDividerAnchor,
   resolveInitialTranscriptScrollTarget,
@@ -39,7 +40,7 @@ type ChatPaneMessageListProps = {
   mode: MessageDisplayMode;
   listKind: 'chat' | 'server';
   canLoadOlderHistory?: boolean;
-  readMarkerRef?: React.RefCallback<HTMLSpanElement>;
+  readMarkerRef?: ReadMarkerRef;
   initialHistoryPending?: boolean;
   loadingOlderHistory?: boolean;
   onOpenChannel: (channel: string) => void;
@@ -210,6 +211,7 @@ export const ChatPaneMessageList = memo(function ChatPaneMessageList(
       nickEmojiByNetworkNick={nickEmojiByNetworkNick}
       followOutputRequestId={props.followOutputRequestId ?? 0}
       focusRequestId={activeFocusRequest?.requestId ?? 0}
+      focusMessageId={activeFocusRequest?.messageId}
       focusRowIndex={focusedMessageLocation?.rowIndex ?? null}
       jumpToLatestRequestId={props.jumpToLatestRequestId ?? 0}
       readMarkerRef={props.readMarkerRef}

@@ -17,6 +17,7 @@ export const countInboxUnread = (db: SqliteDb) =>
     .get<{ total: number }>()!.total;
 
 const unreadFilters = {
+  unread: '1',
   // A pinned unread message comes from the saved list once, at its pin time.
   all: 'NOT EXISTS (SELECT 1 FROM messages p WHERE p.id = i.messageId AND p.pinnedAt IS NOT NULL)',
   direct: "i.reason = 'direct'",
@@ -27,7 +28,15 @@ const unreadFilters = {
 // Page by timestamp and stable message ID. The cursor continues to work after
 // the previous item is read, unpinned or deleted. Fetch bodies only for a page.
 export const listInbox = (db: SqliteDb, { filter, before, limit }: InboxQuery): InboxPage => {
-  const unreadCount = countInboxUnread(db);
+  // Count across all pages. A keyword can also be a mention or a private
+  // message, so the unread total must come from the distinct message IDs.
+  const counts = db.prepare(`
+    SELECT (SELECT count(*) FROM inbox_unread) AS unread,
+      (SELECT count(*) FROM inbox_unread WHERE reason = 'direct') AS direct,
+      (SELECT count(*) FROM inbox_unread WHERE reason = 'mention') AS mentions,
+      (SELECT count(*) FROM inbox_unread WHERE keyword IS NOT NULL) AS keywords,
+      (SELECT count(*) FROM messages WHERE pinnedAt IS NOT NULL) AS saved
+  `).get<InboxPage['counts']>()!;
 
   const sources: string[] = [];
   const args: (string | number)[] = [];
@@ -68,6 +77,7 @@ export const listInbox = (db: SqliteDb, { filter, before, limit }: InboxQuery): 
       keyword: row.keyword,
     })),
     next: rows.length > limit && last ? { ts: last.sortTs, id: last.id } : null,
-    unreadCount,
+    unreadCount: counts.unread,
+    counts,
   };
 };

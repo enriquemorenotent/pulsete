@@ -50,6 +50,7 @@ export function useTranscriptViewport(params: UseTranscriptViewportParams) {
   const initialScrollLocation = resolveInitialTranscriptScrollLocation({
     rowKeys: params.rowKeys, snapshot: savedScrollSnapshot,
     target: params.initialScrollTarget, unreadRowIndex: params.unreadRowIndex,
+    focusRowIndex: params.focusRequestId > 0 ? params.focusRowIndex : null,
   });
   const scrollerPointerDownRef = useRef(false);
   const followingLatest = useSyncExternalStore(
@@ -99,22 +100,31 @@ export function useTranscriptViewport(params: UseTranscriptViewportParams) {
     scrollToLatest(virtuosoRef.current);
   }, [controller, params.bufferId, params.jumpToLatestRequestId, params.totalItemCount]);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
+    if (currentBufferIdRef.current === params.bufferId) return;
+    saveBufferScrollSnapshot(currentBufferIdRef.current);
+    currentBufferIdRef.current = params.bufferId;
+    controller.reset();
+    resetOlderHistory();
+    positionedBufferIdRef.current = null;
+    previousFocusRequestIdRef.current = 0;
+    setFirstItemIndex(firstItemIndexBase);
+  }, [controller, params.bufferId, resetOlderHistory, saveBufferScrollSnapshot]);
+
+  useLayoutEffect(() => {
     if (
       params.focusRequestId <= 0
       || params.focusRequestId === previousFocusRequestIdRef.current
+      || !params.bufferId || params.focusRowIndex === null
     ) {
       return;
     }
+    const rowKey = params.rowKeys[params.focusRowIndex];
+    if (!rowKey) return;
     previousFocusRequestIdRef.current = params.focusRequestId;
-    if (!params.bufferId || params.focusRowIndex === null || params.totalItemCount === 0) {
-      return;
-    }
-    const rowKey = params.rowKeys[params.focusRowIndex] ?? null;
-    if (rowKey) controller.jump(rowKey);
-    if (rowKey) {
-      transcriptScrollSnapshots.set(params.bufferId, { kind: 'anchor', rowKey });
-    }
+    positionedBufferIdRef.current = params.bufferId;
+    controller.jump(rowKey);
+    transcriptScrollSnapshots.set(params.bufferId, { kind: 'anchor', rowKey });
     virtuosoRef.current?.scrollToIndex({
       align: 'center',
       behavior: 'auto',
@@ -126,20 +136,7 @@ export function useTranscriptViewport(params: UseTranscriptViewportParams) {
     params.focusRequestId,
     params.focusRowIndex,
     params.rowKeys,
-    params.totalItemCount,
   ]);
-
-  useLayoutEffect(() => {
-    if (currentBufferIdRef.current === params.bufferId) {
-      return;
-    }
-    saveBufferScrollSnapshot(currentBufferIdRef.current);
-    currentBufferIdRef.current = params.bufferId;
-    controller.reset();
-    resetOlderHistory();
-    positionedBufferIdRef.current = null;
-    setFirstItemIndex(firstItemIndexBase);
-  }, [controller, params.bufferId, resetOlderHistory, saveBufferScrollSnapshot, setFirstItemIndex]);
 
   // Read the final DOM before React detaches it. Render callbacks can run
   // before the newly visible rows have actually been committed.

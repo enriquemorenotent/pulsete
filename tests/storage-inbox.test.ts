@@ -44,6 +44,8 @@ test('inbox merges direct messages, arrival-time mentions, keywords and pins acr
   storage.preferences.update({ inboxKeywords: ['Release'] });
   assert.deepEqual(ids(), ['overlap', 'self', 'notice', 'keyword', 'mention', 'direct']);
   assert.equal(list().unreadCount, 5);
+  assert.deepEqual(ids('unread'), ['notice', 'overlap', 'keyword', 'mention', 'direct']);
+  assert.deepEqual(list('unread').counts, { unread: 5, direct: 1, mentions: 2, keywords: 3, saved: 2 });
   assert.deepEqual(ids('direct'), ['direct']);
   assert.deepEqual(ids('mentions'), ['overlap', 'mention']);
   assert.deepEqual(ids('keywords'), ['notice', 'overlap', 'keyword']);
@@ -58,10 +60,33 @@ test('inbox merges direct messages, arrival-time mentions, keywords and pins acr
   markConversationBufferRead(chat, channel.id);
   assert.deepEqual(ids(), ['overlap', 'self', 'direct']);
   assert.equal(list().unreadCount, 1);
+  assert.deepEqual(ids('unread'), ['direct']);
+  assert.deepEqual(list('saved').counts, { unread: 1, direct: 1, mentions: 0, keywords: 0, saved: 2 });
   assert.deepEqual(ids('keywords'), []);
   assert.deepEqual(ids('mentions'), []);
   chat.setMessagePinned('overlap', false);
   assert.deepEqual(ids(), ['self', 'direct']);
+});
+
+test('a page of read pins cannot bury unread items or change their order', t => {
+  const { storage, chat, add, ids } = setup();
+  t.after(() => storage.close());
+  add('old');
+  add('new');
+  for (let i = 0; i < 41; i++) {
+    const id = 'pin-' + i;
+    add(id, { self: true, nick: 'tester' });
+    chat.setMessagePinned(id, true, 200 + i);
+  }
+  chat.setMessagePinned('old', true, 300);
+  assert.deepEqual(ids('unread'), ['new', 'old']);
+  const page = chat.listInbox({ filter: 'unread', limit: 1 });
+  assert.deepEqual(page.counts, { unread: 2, direct: 0, mentions: 2, keywords: 0, saved: 42 });
+  chat.markMessageRead(page.items[0]!.message.bufferId, 'new');
+  const older = chat.listInbox({ filter: 'unread', before: page.next!, limit: 1 });
+  assert.deepEqual(older.items.map(item => item.message.id), ['old']);
+  assert.equal(older.counts.unread, 1);
+  assert.equal(older.next, null);
 });
 
 test('keyword matches persist, respect mute changes and only recheck unread messages', t => {

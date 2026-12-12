@@ -6,6 +6,7 @@ import { ChannelListDialog } from './ChannelListDialog.js';
 import { ChatPaneComposer, type DraftNavigation } from './ChatPaneComposer.js';
 import { ChatPaneHeader } from './ChatPaneHeader.js';
 import { ChatPaneMessageList } from './ChatPaneMessageList.js';
+import type { ReadMarkerRef } from './transcript/read-receipt.js';
 import { ChatPaneStatusBanner } from './ChatPaneStatusBanner.js';
 import { DeleteHistoryDialog } from './DeleteHistoryDialog.js';
 import type { ContactRuleHandlers, ContactRuleState } from './contact-notifications/contact-rules.js';
@@ -71,7 +72,7 @@ export type ChatPaneProps = {
   canSearchHistory?: boolean;
   onSearchHistory?: SearchBufferHistory;
   canLoadOlderHistory?: boolean;
-  readMarkerRef?: React.RefCallback<HTMLSpanElement>;
+  readMarkerRef?: ReadMarkerRef;
   initialHistoryPending?: boolean;
   loadingOlderHistory?: boolean;
   onLoadOlderHistory?: () => Promise<number>;

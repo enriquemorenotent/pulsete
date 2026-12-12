@@ -27,7 +27,7 @@ const bufferNotesInputSchema = z.object({
 });
 
 const inboxQuerySchema = z.object({
-  filter: z.enum(inboxFilters).default('all'),
+  filter: z.enum(inboxFilters).default('unread'),
   beforeTs: z.coerce.number().int().safe().optional(),
   beforeId: z.string().min(1).optional(),
   limit: z.coerce.number().int().min(1).max(inboxPageSize).default(inboxPageSize),

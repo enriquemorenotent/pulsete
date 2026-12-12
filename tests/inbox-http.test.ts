@@ -29,9 +29,15 @@ test('inbox HTTP pages, preferences and read actions agree with the live badge e
   assert.deepEqual(storage.preferences.get().inboxKeywords, ['world']);
   assert.equal((await updated as ServerMessage).inboxUnread, 3);
 
+  chat.setMessagePinned('one+two', true, 5);
+  const note = chat.appendMessage({ ...base, nick: 'tester', self: true, networkId: a.id, target: '#test', ts: 3, id: 'saved' });
+  chat.setMessagePinned(note.id, true, 6);
   const first = await requestJson(port, 'GET', '/api/inbox?limit=2');
   assert.equal(first.status, 200);
   assert.equal(first.json.unreadCount, 3);
+  assert.deepEqual(first.json.counts, { unread: 3, direct: 2, mentions: 0, keywords: 3, saved: 2 });
+  const saved = await requestJson(port, 'GET', '/api/inbox?filter=saved');
+  assert.deepEqual((saved.json.items as InboxItem[]).map(item => item.message.id), ['saved', 'one+two']);
   assert.deepEqual((first.json.items as InboxItem[]).map(item => item.message.id), ['three', 'one+two']);
   const cursor = first.json.next as { ts: number; id: string };
   const page = await requestJson(port, 'GET', `/api/inbox?beforeTs=${cursor.ts}&beforeId=${encodeURIComponent(cursor.id)}`);
@@ -51,6 +57,7 @@ test('inbox HTTP pages, preferences and read actions agree with the live badge e
   assert.equal(change.buffer.firstUnreadMessageId, 'three');
   assert.equal(chat.getBufferByTarget(b.id, 'bob'), null);
   const direct = await requestJson(port, 'GET', '/api/inbox?filter=direct');
+  assert.deepEqual(direct.json.counts, { unread: 2, direct: 1, mentions: 0, keywords: 2, saved: 2 });
   assert.deepEqual((direct.json.items as InboxItem[]).map(item => item.message.id), ['three']);
   const again = await requestJson(port, 'POST', `/api/buffers/${bob.id}/messages/one%2Btwo/read`, {});
   assert.equal(again.status, 200);

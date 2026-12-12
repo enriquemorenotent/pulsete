@@ -56,12 +56,18 @@ export const resolveInitialTranscriptScrollLocation = (input: {
   snapshot: TranscriptScrollSnapshot | null;
   target: 'latest' | 'first-unread' | 'wait';
   unreadRowIndex: number | null;
-}) => resolveRestoredTranscriptScrollIndex({ ...input, firstItemIndex: 0 })
-  ?? (input.target === 'latest'
-    ? { index: 'LAST' as const, align: 'end' as const }
-    : input.target === 'first-unread' && input.unreadRowIndex !== null
-      ? { index: input.unreadRowIndex, align: 'start' as const }
-      : 0);
+  focusRowIndex?: number | null;
+}) => {
+  // Virtuoso applies its initial position after measuring the first rows.
+  // Use the requested message from the outset so it cannot be scrolled away.
+  if (input.focusRowIndex != null) return { index: input.focusRowIndex, align: 'center' as const };
+  return resolveRestoredTranscriptScrollIndex({ ...input, firstItemIndex: 0 })
+    ?? (input.target === 'latest'
+      ? { index: 'LAST' as const, align: 'end' as const }
+      : input.target === 'first-unread' && input.unreadRowIndex !== null
+        ? { index: input.unreadRowIndex, align: 'start' as const }
+        : 0);
+};
 
 export const resolveFirstUnreadScrollLocation = (
   unreadRowIndex: number,

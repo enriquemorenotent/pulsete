@@ -49,7 +49,7 @@ export function InboxRow({ item, actions, opening, onOpen, onError, pattern }: {
 
   return (
     <li className="group flex items-center gap-2 border-b border-white/[0.065] pl-5 pr-4 last:border-b-0 hover:bg-white/[0.035] focus-within:bg-white/[0.035]">
-      <button type="button" onClick={onOpen} disabled={opening}
+      <button type="button" data-inbox-action="open" onClick={onOpen} disabled={opening}
         className="flex min-w-0 flex-1 items-start gap-3 rounded-sm py-4 text-left outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring">
         <span title={reason.label} className={cn('mt-0.5 grid size-9 shrink-0 place-items-center rounded-full', reason.style)}>
           {opening ? <LoaderCircle aria-hidden className="size-4 animate-spin" /> : <Icon aria-hidden className="size-4" />}
@@ -71,17 +71,17 @@ export function InboxRow({ item, actions, opening, onOpen, onError, pattern }: {
           </span>
         </span>
       </button>
-      <div className="flex w-16 shrink-0 justify-end">
+      <div className={cn('flex w-16 shrink-0 justify-end', pending && 'opacity-50')}>
         {unread && (
-          <Button type="button" variant="ghost" size="icon" aria-label="Mark as read" title="Mark as read"
-            className="text-muted-foreground/70 hover:text-primary" disabled={pending} onClick={() => void mutate('read')}>
+          <Button type="button" variant="ghost" size="icon" data-inbox-action="read" aria-label="Mark as read" title="Mark as read"
+            className="text-muted-foreground/70 hover:text-primary" aria-disabled={pending} onClick={() => void mutate('read')}>
             <Check aria-hidden className="size-4" />
           </Button>
         )}
         {isPinnableChatMessage(message) && (
-          <Button type="button" variant="ghost" size="icon" aria-label={pinLabel} title={pinLabel}
+          <Button type="button" variant="ghost" size="icon" data-inbox-action="pin" aria-label={pinLabel} title={pinLabel}
             aria-pressed={pinned} className={pinned ? 'text-primary hover:text-primary' : 'text-muted-foreground/70'}
-            disabled={pending} onClick={() => void mutate('pin')}>
+            aria-disabled={pending} onClick={() => void mutate('pin')}>
             <Pin aria-hidden className={cn('size-3.5', pinned && 'fill-current')} />
           </Button>
         )}

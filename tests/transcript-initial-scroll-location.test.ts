@@ -3,6 +3,12 @@ import test from 'node:test';
 import { resolveInitialTranscriptScrollLocation as resolve } from '../web/src/transcript/viewport-positioning.js';
 
 const base = { rowKeys: ['a', 'b', 'c'], snapshot: null, unreadRowIndex: 1 };
+test('an explicit jump wins over the unread divider, the latest row and a saved position', () => {
+  assert.deepEqual(resolve({ ...base, focusRowIndex: 0, target: 'first-unread', snapshot: { kind: 'latest' } }),
+    { index: 0, align: 'center' });
+  assert.deepEqual(resolve({ ...base, focusRowIndex: 1, target: 'latest', snapshot: { kind: 'anchor', rowKey: 'a' } }),
+    { index: 1, align: 'center' });
+});
 test('unread startup has a valid initial location without a saved snapshot', () => {
   assert.deepEqual(resolve({ ...base, target: 'first-unread' }), { index: 1, align: 'start' });
 });

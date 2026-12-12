@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { AtSign, ChevronLeft, ChevronRight, Highlighter, Inbox as InboxIcon, MessageSquare, Pin, SlidersHorizontal, X } from 'lucide-react';
-import { inboxFilters, type InboxFilter, type InboxItem } from '../../shared/protocol-inbox.js';
+import { inboxTabs, type InboxTab, type InboxItem } from '../../shared/protocol-inbox.js';
 import { inboxKeywordPattern } from '../../shared/inbox-keywords.js';
 import { Button } from '@/components/ui/button.js';
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogTitle, DialogTrigger } from '@/components/ui/dialog.js';
@@ -11,9 +11,10 @@ import { InboxRow } from './InboxRow.js';
 import { InboxRecoveryStatus } from './InboxRecoveryStatus.js';
 import type { AppActions } from './useAppActions.js';
 import { useInbox } from './useInbox.js';
+import { useInboxFocus } from './useInboxFocus.js';
 
 const filters = {
-  all: { name: 'All', icon: InboxIcon, empty: 'Your inbox is empty', hint: 'Unread private messages, mentions, keyword matches and pinned messages appear here.' },
+  unread: { name: 'Unread', icon: InboxIcon, empty: 'No unread messages', hint: 'New private messages, mentions and keyword matches appear here. Find your pins in Saved.' },
   direct: { name: 'Private', icon: MessageSquare, empty: 'No unread private messages', hint: 'New private messages from any network appear here.' },
   mentions: { name: 'Mentions', icon: AtSign, empty: 'No unread mentions', hint: 'Channel messages that mention one of your nicknames appear here.' },
   keywords: { name: 'Keywords', icon: Highlighter, empty: 'No unread keyword matches', hint: 'Add words or phrases to find them in unread messages.' },
@@ -29,7 +30,8 @@ export function Inbox({ open, onOpenChange, actions, onOpenArchive }: {
   const store = useAppStore();
   const keywords = useAppSelector(state => state.domain.preferences.inboxKeywords);
   const pattern = useMemo(() => open ? inboxKeywordPattern(keywords) : null, [keywords, open]);
-  const { unreadCount, filter, setFilter, page, retry, pageNumber, previous, next } = useInbox(open);
+  const { unreadCount, counts, filter, setFilter, page, retry, pageNumber, previous, next } = useInbox(open);
+  const focus = useInboxFocus(open, page);
   const [managing, setManaging] = useState(false);
   const [error, setError] = useState('');
   const [openingId, setOpeningId] = useState<string | null>(null);
@@ -85,7 +87,8 @@ export function Inbox({ open, onOpenChange, actions, onOpenArchive }: {
           ) : null}
         </Button>
       </DialogTrigger>
-      <DialogContent className="flex h-[min(42rem,calc(100dvh-4rem))] w-[46rem] flex-col gap-0 overflow-hidden p-0 xl:p-0"
+      <DialogContent ref={focus.dialogRef} onFocusCapture={focus.onFocusCapture}
+        className="flex h-[min(42rem,calc(100dvh-4rem))] w-[46rem] flex-col gap-0 overflow-hidden p-0 xl:p-0"
         onOpenAutoFocus={event => {
           event.preventDefault();
           (event.currentTarget as HTMLElement).querySelector<HTMLElement>('[role="tab"][aria-selected="true"]')?.focus();
@@ -104,15 +107,20 @@ export function Inbox({ open, onOpenChange, actions, onOpenArchive }: {
           <DialogClose asChild><Button type="button" variant="ghost" size="icon" aria-label="Close inbox"><X /></Button></DialogClose>
         </div>
 
-        <Tabs value={filter} onValueChange={value => { cancelJump(); setFilter(value as InboxFilter); }}
+        <Tabs value={filter} onValueChange={value => { cancelJump(); setFilter(value as InboxTab); }}
           className="flex min-h-0 flex-1 flex-col">
           <TabsList aria-label="Inbox filters" className="flex shrink-0 justify-start gap-1 rounded-none border-x-0 border-t-0 bg-transparent px-4 py-0">
-            {inboxFilters.map(value => {
+            {inboxTabs.map(value => {
               const { icon: Icon, name } = filters[value];
+              const count = value === 'unread' ? unreadCount : counts?.[value];
+              const description = count != null ? `${count} ${value === 'saved' ? 'saved' : 'unread'}` : undefined;
               return (
-                <TabsTrigger key={value} value={value}
-                  className="min-w-0 gap-2 rounded-none border-b-2 border-transparent py-3 focus-visible:ring-inset hover:text-foreground data-[state=active]:border-primary data-[state=active]:bg-transparent data-[state=active]:text-primary">
+                <TabsTrigger key={value} value={value} aria-description={description} title={description}
+                  className="min-w-0 gap-1.5 rounded-none border-b-2 border-transparent px-2.5 py-3 focus-visible:ring-inset hover:text-foreground data-[state=active]:border-primary data-[state=active]:bg-transparent data-[state=active]:text-primary">
                   <Icon aria-hidden className="size-3.5" />{name}
+                  <span aria-hidden className="min-w-5 rounded-full bg-white/[0.065] px-1 text-[11px] tabular-nums leading-[18px]">
+                    {count == null ? '–' : count > 999 ? '999+' : count}
+                  </span>
                 </TabsTrigger>
               );
             })}
@@ -142,8 +150,8 @@ export function Inbox({ open, onOpenChange, actions, onOpenArchive }: {
             ) : (
               <div className="m-auto max-w-sm space-y-2 px-4 text-center">
                 <EmptyIcon aria-hidden className="mx-auto mb-4 size-8 text-muted-foreground/60" />
-                <h3 className="text-sm font-semibold">{pageNumber > 1 ? 'No older messages' : active.empty}</h3>
-                {pageNumber === 1 && <p className="text-[13px] leading-5 text-muted-foreground">{active.hint}</p>}
+                <h3 className="text-sm font-semibold">{active.empty}</h3>
+                <p className="text-[13px] leading-5 text-muted-foreground">{active.hint}</p>
                 {filter === 'keywords' && !managing && (
                   <Button size="sm" variant="outline" onClick={() => setManaging(true)}>Edit keywords</Button>
                 )}

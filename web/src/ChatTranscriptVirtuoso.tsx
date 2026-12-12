@@ -1,7 +1,9 @@
 import {
+  createContext,
   forwardRef,
   memo,
   useCallback,
+  useContext,
   useMemo,
   type ComponentPropsWithoutRef,
 } from 'react';
@@ -20,6 +22,7 @@ import {
   type TranscriptInitialScrollTarget,
 } from './transcript/viewport.js';
 import { handleTranscriptCopy } from './transcript/copy.js';
+import type { ReadMarkerRef } from './transcript/read-receipt.js';
 
 type ChatTranscriptVirtuosoProps = {
   bufferId: string | null;
@@ -29,9 +32,10 @@ type ChatTranscriptVirtuosoProps = {
   nickEmojiByNetworkNick: ReadonlyMap<string, string>;
   followOutputRequestId: number;
   focusRequestId: number;
+  focusMessageId?: string;
   focusRowIndex: number | null;
   highlightedMessageId?: string | null;
-  readMarkerRef?: React.RefCallback<HTMLSpanElement>;
+  readMarkerRef?: ReadMarkerRef;
   initialHistoryPending?: boolean;
   initialScrollTarget: TranscriptInitialScrollTarget;
   inlineImageRendering?: InlineImageRenderingMode;
@@ -52,17 +56,25 @@ type ChatTranscriptVirtuosoProps = {
   participantHighlightMode: ParticipantHighlightMode;
 };
 
+// Virtuoso hides the list while it measures and positions it. Intersection
+// observers still report those rows, so attach the read marker only afterwards.
+const TranscriptPositioned = createContext(false);
+
 const TranscriptList = forwardRef<HTMLDivElement, ComponentPropsWithoutRef<'div'>>(
   function TranscriptList(props, ref) {
     return (
-      <div
-        {...props}
-        ref={ref}
-        className="box-border px-4 py-4 pt-0"
-      />
+      <TranscriptPositioned.Provider value={props.style?.visibility !== 'hidden'}>
+        <div {...props} ref={ref} className="box-border px-4 py-4 pt-0" />
+      </TranscriptPositioned.Provider>
     );
   },
 );
+
+function ReadMarker({ observe, jumpTarget }: { observe: ReadMarkerRef; jumpTarget?: string }) {
+  const ready = useContext(TranscriptPositioned);
+  const ref = useCallback((marker: HTMLSpanElement | null) => observe(marker, jumpTarget), [observe, jumpTarget]);
+  return <span aria-hidden className="pointer-events-none -mt-px block h-px" ref={ready ? ref : undefined} />;
+}
 
 export const resolveTranscriptVirtuosoItemKey = (
   index: number,
@@ -146,7 +158,8 @@ function TranscriptViewport(props: ChatTranscriptVirtuosoProps) {
     ],
   );
   const computeItemKey = useCallback((_index: number, row: TranscriptRow) => row.key, []);
-  const lastRowKey = props.readMarkerRef ? rowKeys.at(-1) : undefined;
+  const lastRowKey = rowKeys.at(-1);
+  const jumpTarget = viewport.followOutput === 'auto' ? undefined : props.focusMessageId;
   const renderItemContent = useCallback(
     (_index: number, row: TranscriptRow) => {
       return (
@@ -167,8 +180,8 @@ function TranscriptViewport(props: ChatTranscriptVirtuosoProps) {
             onToggleMutedGroup={props.onToggleMutedGroup}
             participantHighlightMode={props.participantHighlightMode}
           />
-          {row.key === lastRowKey && (
-            <span aria-hidden className="pointer-events-none -mt-px block h-px" ref={props.readMarkerRef} />
+          {props.readMarkerRef && row.key === lastRowKey && (
+            <ReadMarker observe={props.readMarkerRef} jumpTarget={jumpTarget} />
           )}
         </div>
       );
@@ -176,6 +189,7 @@ function TranscriptViewport(props: ChatTranscriptVirtuosoProps) {
     [
       lastRowKey,
       props.readMarkerRef,
+      jumpTarget,
       props.channelUserModesByNick,
       props.expandedMutedGroupKeys,
       props.highlightedMessageId,

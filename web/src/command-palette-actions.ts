@@ -12,7 +12,7 @@ export const buildCommandPaletteActionEntries = (
 ): CommandPaletteEntrySpec[] => {
   const entries: CommandPaletteEntrySpec[] = [
     createActionEntry('open-preferences', 'Preferences', 'App settings and notifications', ['settings', 'preferences', 'notifications']),
-    createActionEntry('open-inbox', 'Open inbox', 'Unread private messages, mentions and pins', ['inbox', 'keywords', 'saved', 'unread', 'highlights']),
+    createActionEntry('open-inbox', 'Open inbox', 'Unread private messages, mentions, keyword matches and saved pins', ['inbox', 'keywords', 'saved', 'unread', 'highlights']),
     createActionEntry('open-log-inspector', 'Search chat history', 'Saved messages across networks', ['logs', 'history', 'search', 'messages', 'transcript', 'find']),
     createActionEntry('open-network-manager', 'Networks', 'Saved networks and live connection state', ['networks', 'connections', 'server']),
   ];

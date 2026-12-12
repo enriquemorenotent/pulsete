@@ -166,15 +166,25 @@ from the inbox and suppresses notifications and unread counts.
 ### Inbox
 
 Open **Inbox** in the toolbar or press **Ctrl+K** and choose **Open inbox**.
-The badge counts unread private messages, channel mentions and keyword matches
-across all networks. A message counts once even if it matches several filters.
-Use **Manage keywords** to follow whole words or phrases. Changes apply to
-unread messages, including ones received earlier. Matches ignore capitalization.
+It always opens on the newest **Unread** page. The badge counts unread private
+messages, channel mentions and keyword matches across all networks. Each tab
+shows its total across all pages. A message can appear in several tabs but
+counts only once in **Unread**.
 
-Select an entry to jump to the message. Closed conversations open in Chat history
-without reconnecting. Use the check mark to mark just one message as read.
-Pin a message in a channel or private chat to keep it under **Saved** after
-reading. Pins are local and follow the lifetime of the original message.
+Select an entry to jump to that exact message. When a jump lands at the live
+end of a chat, earlier unread messages above the visible area stay unread.
+Closed conversations open in Chat history without reconnecting. Use the
+check mark to mark just one message as read. Keyboard focus moves to the next
+available message.
+
+Pin a message to keep it in **Saved**. Pinning leaves the message in its
+original position in **Unread** until you read it. Pins are local and follow
+the lifetime of the original message.
+
+Mentions match the nickname as it appears on screen, even with IRC colors
+or formatting. Use **Manage keywords** to follow whole words or phrases.
+Changes apply to unread messages, including ones received earlier. Matches
+ignore capitalization.
 
 ### Resuming a session
 

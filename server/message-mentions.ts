@@ -1,3 +1,4 @@
+import { getVisibleIrcText } from '../shared/irc-format.js';
 import { normalizeIrcIdentifier } from '../shared/irc-identifiers.js';
 
 const nickTokenPattern = /[0-9A-Za-z\-\[\]\\`^{}_|]+/g;
@@ -19,7 +20,11 @@ export const hasIrcMention = (body: string, candidates: readonly string[]) => {
   if (normalizedCandidates.size === 0) {
     return false;
   }
-  for (const match of body.matchAll(nickTokenPattern)) {
+  // Color digits and style switches are invisible, even inside a nickname.
+  const text = /[\u0000-\u001f\u007f]/.test(body)
+    ? getVisibleIrcText(body.replace(/[\t\r\n]+/g, ' '))
+    : body;
+  for (const match of text.matchAll(nickTokenPattern)) {
     if (normalizedCandidates.has(normalizeIrcIdentifier(match[0]))) {
       return true;
     }
