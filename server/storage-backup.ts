@@ -6,9 +6,11 @@ import {
   rmSync,
   writeFileSync,
 } from 'node:fs';
+import { readFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { decodeBackupArchive, encodeBackupArchive } from './storage-backup-format.js';
+import { backupArchive, extractBackupArchive } from './storage-backup-format.js';
+import { unlockBackup, writeEncryptedBackup } from './backup-encryption.js';
 import { badRequest } from './app-error.js';
 import { isValidNetworkSecretContent } from './network-secret.js';
 import type { AppPaths } from './app-paths.js';
@@ -26,7 +28,6 @@ import { openSqliteDatabase, type SqliteDb } from './storage-sqlite.js';
 import { recoveredDraftsSchemaVersion, userStateStorageSchemaVersion } from './storage-user-state-schema.js';
 
 const backupFormat = 'pulsete.backup.v2';
-const sqliteHeader = 'SQLite format 3\u0000';
 
 export type BrowserPreferences = Record<string, string>;
 
@@ -51,18 +52,12 @@ type BackupEnvelope = {
   storageSchemaVersion: number;
 };
 
-type ParsedBackup = {
-  browserPreferences: BrowserPreferences;
-  database: Buffer;
-  secret: string | null;
-  storageSchemaVersion: number;
-};
-
-export const createStorageBackup = (input: {
+export const createStorageBackup = async (input: {
+  password: string;
   browserPreferences: BrowserPreferences;
   db: SqliteDb;
   paths: AppPaths;
-}): StorageBackupDownload => {
+}): Promise<StorageBackupDownload> => {
   const storageSchemaVersion = readSupportedStorageVersion(input.db);
   const createdAt = new Date();
   const tempDir = mkdtempSync(join(tmpdir(), 'pulsete-backup-'));
@@ -76,8 +71,10 @@ export const createStorageBackup = (input: {
       secret: readNetworkSecret(input.paths.networkSecretPath),
       storageSchemaVersion,
     };
+    const encryptedPath = join(tempDir, 'encrypted');
+    await writeEncryptedBackup(backupArchive(envelope, backupDatabasePath), input.password, encryptedPath);
     return {
-      content: encodeBackupArchive(envelope, readFileSync(backupDatabasePath)),
+      content: await readFile(encryptedPath),
       fileName: `pulsete-backup-${formatBackupTimestamp(createdAt)}.pulsete-backup`,
     };
   } finally {
@@ -85,11 +82,12 @@ export const createStorageBackup = (input: {
   }
 };
 
-export const prepareStorageBackupRestore = (input: {
+export const prepareStorageBackupRestore = async (input: {
+  password?: string;
   backupContent: Buffer;
   paths: AppPaths;
-}): PreparedStorageRestore => {
-  const backup = parseStorageBackup(input.backupContent);
+}): Promise<PreparedStorageRestore> => {
+  const compressed = await unlockBackup(input.backupContent, input.password);
   const tempDir = mkdtempSync(join(tmpdir(), 'pulsete-restore-'));
   const validationPath = join(tempDir, 'restore.sqlite');
   const candidatePaths: AppPaths = {
@@ -99,7 +97,7 @@ export const prepareStorageBackupRestore = (input: {
     networkSecretPath: join(tempDir, 'pulsete.secret'),
   };
   try {
-    writeFileSync(validationPath, backup.database, { mode: 0o600 });
+    const backup = await parseStorageBackup(compressed, validationPath);
     if (backup.secret !== null) {
       writeFileSync(candidatePaths.networkSecretPath, `${backup.secret}\n`, { mode: 0o600 });
     }
@@ -124,26 +122,20 @@ export const prepareStorageBackupRestore = (input: {
   }
 };
 
-const parseStorageBackup = (content: Buffer): ParsedBackup => {
-  let archive: ReturnType<typeof decodeBackupArchive>;
+const parseStorageBackup = async (content: Iterable<Buffer>, databasePath: string) => {
+  let metadata: unknown;
   try {
-    archive = decodeBackupArchive(content);
+    metadata = await extractBackupArchive(content, databasePath);
   } catch {
     throw badRequest('Invalid backup file');
   }
-  const envelope = readBackupEnvelope(archive.metadata);
+  const envelope = readBackupEnvelope(metadata);
   if (envelope.storageSchemaVersion > currentStorageSchemaVersion) {
     throw badRequest('Backup was created by a newer Pulsete version');
   }
-  const database = archive.database;
-  if (database.subarray(0, sqliteHeader.length).toString('utf8') !== sqliteHeader) {
-    throw badRequest('Invalid backup database');
-  }
-  const secret = normalizeSecret(envelope.secret);
   return {
     browserPreferences: normalizeBrowserPreferences(envelope.browserPreferences),
-    database,
-    secret,
+    secret: normalizeSecret(envelope.secret),
     storageSchemaVersion: envelope.storageSchemaVersion,
   };
 };

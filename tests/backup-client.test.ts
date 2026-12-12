@@ -1,8 +1,12 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { backupFileLimitBytes, encryptedBackupMagic, protectedUploadType } from '../shared/backup.js';
+import { backupPassword } from './helpers/backup-fixtures.js';
 import {
   downloadFullBackup,
   importFullBackup,
+  inspectBackupFile,
+  protectedBackupUpload,
   readPulseteBrowserPreferences,
 } from '../web/src/backup-client.js';
 import { createDocumentTestDouble } from './helpers/browser-test-doubles.js';
@@ -22,7 +26,7 @@ test('downloadFullBackup relies on the SQLite backup and downloads the attachmen
   };
   globalThis.fetch = (async (input, init) => {
     fetchCalls.push({ body: init?.body, url: String(input) });
-    return new Response('backup-body', {
+    return new Response('pulsete.backup.v3\n' + 'x'.repeat(100), {
       status: 200,
       headers: {
         'Content-Disposition': 'attachment; filename="pulsete-test.pulsete-backup"',
@@ -39,10 +43,10 @@ test('downloadFullBackup relies on the SQLite backup and downloads the attachmen
   try {
     window.localStorage.setItem('pulsete.sidebar.width', '320');
     window.localStorage.setItem('other.setting', 'ignored');
-    await downloadFullBackup();
+    await downloadFullBackup(backupPassword);
 
     assert.equal(fetchCalls[0].url, '/api/backups/export');
-    assert.deepEqual(JSON.parse(String(fetchCalls[0].body)), {});
+    assert.deepEqual(JSON.parse(String(fetchCalls[0].body)), { password: backupPassword });
     assert.deepEqual(clicked, [{
       download: 'pulsete-test.pulsete-backup',
       href: 'blob:backup',
@@ -149,3 +153,40 @@ const createMemoryLocalStorage = (): Storage => {
     },
   };
 };
+
+test('the file picker inspects only the prefix, rejects oversized files and recognizes both backup families', async () => {
+  const prefix = new Blob([encryptedBackupMagic, 'x'.repeat(100)]);
+  const encrypted = {
+    size: backupFileLimitBytes,
+    slice(start: number, end: number) {
+      assert.equal(start, 0);
+      assert.equal(end, encryptedBackupMagic.length);
+      return prefix.slice(start, end);
+    },
+  };
+  assert.equal(await inspectBackupFile(encrypted as Blob), 'encrypted');
+  assert.equal(await inspectBackupFile(new Blob([Uint8Array.of(0x1f, 0x8b, 0x08)])), 'legacy');
+  await assert.rejects(inspectBackupFile({ size: backupFileLimitBytes + 1 } as Blob), /512 MiB/);
+  await assert.rejects(inspectBackupFile(new Blob()), /empty/);
+  await assert.rejects(inspectBackupFile(new Blob(['unknown'])), /Unrecognized/);
+});
+
+test('export refuses weak passwords before contacting the server and rejects a plaintext download', async t => {
+  const fetch = t.mock.method(globalThis, 'fetch', async () => new Response(Uint8Array.of(0x1f, 0x8b, 0x08)));
+  await assert.rejects(downloadFullBackup('short'), /12/);
+  assert.equal(fetch.mock.callCount(), 0);
+  await assert.rejects(downloadFullBackup(backupPassword), /could not verify encryption/);
+  assert.equal(fetch.mock.callCount(), 1);
+});
+
+test('encrypted uploads use a byte length and keep password characters and file bytes intact', async () => {
+  const file = Buffer.from([0, 255, 254, 1, 0]);
+  const password = '  ⚡Überlargé backup 🥐 ';
+  const upload = protectedBackupUpload(new Blob([file]), password);
+  assert.equal(upload.type, protectedUploadType);
+  const body = Buffer.from(await upload.arrayBuffer());
+  const length = body.readUInt16BE();
+  assert.equal(length, Buffer.byteLength(password));
+  assert.equal(body.toString('utf8', 2, 2 + length), password);
+  assert.deepEqual(body.subarray(2 + length), file);
+});

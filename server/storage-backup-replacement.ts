@@ -4,6 +4,7 @@ import {
   copyFileSync,
   existsSync,
   mkdirSync,
+  mkdtempSync,
   renameSync,
   rmSync,
 } from 'node:fs';
@@ -24,24 +25,28 @@ export const prepareStorageReplacement = (input: {
 }): PreparedStorageReplacement => {
   const id = randomUUID();
   const targetDirectory = dirname(input.targetPaths.databasePath);
-  const stageDatabasePath = join(targetDirectory, `.pulsete-restore-${id}.sqlite`);
-  const stageSecretPath = join(targetDirectory, `.pulsete-restore-${id}.secret`);
+  mkdirSync(targetDirectory, { recursive: true });
+  const stage = mkdtempSync(join(targetDirectory, '.pulsete-restore-'));
+  const stageDatabasePath = join(stage, 'db.sqlite');
+  const stageSecretPath = join(stage, 'pulsete.secret');
+  const removeStagedFiles = () => rmSync(stage, { recursive: true, force: true });
+  try {
+    createStandaloneDatabase(input.sourcePaths.databasePath, stageDatabasePath);
+    copyPrivateFileIfPresent(input.sourcePaths.networkSecretPath, stageSecretPath);
+  } catch (error) {
+    removeStagedFiles();
+    throw error;
+  }
+
   const backupDirectory = join(
     input.targetPaths.backupDirectory,
     `pre-restore-${formatBackupTimestamp(new Date())}-${id}`,
   );
   const backupDatabasePath = join(backupDirectory, basename(input.targetPaths.databasePath));
   const backupSecretPath = join(backupDirectory, basename(input.targetPaths.networkSecretPath));
-  mkdirSync(targetDirectory, { recursive: true });
-  createStandaloneDatabase(input.sourcePaths.databasePath, stageDatabasePath);
-  copyFileWithModeIfPresent(input.sourcePaths.networkSecretPath, stageSecretPath);
 
   let activationStarted = false;
   let committed = false;
-  const removeStagedFiles = () => {
-    rmSync(stageDatabasePath, { force: true });
-    rmSync(stageSecretPath, { force: true });
-  };
   const restoreOriginalFiles = () => {
     removeStorageFiles(input.targetPaths);
     moveIfPresent(backupDatabasePath, input.targetPaths.databasePath);
@@ -53,12 +58,12 @@ export const prepareStorageReplacement = (input: {
 
   return {
     activate: () => {
-      mkdirSync(backupDirectory, { recursive: true });
+      mkdirSync(backupDirectory, { recursive: true, mode: 0o700 });
       try {
-        copyFileIfPresent(input.targetPaths.databasePath, backupDatabasePath);
-        copyFileIfPresent(`${input.targetPaths.databasePath}-wal`, `${backupDatabasePath}-wal`);
-        copyFileIfPresent(`${input.targetPaths.databasePath}-shm`, `${backupDatabasePath}-shm`);
-        copyFileIfPresent(input.targetPaths.networkSecretPath, backupSecretPath);
+        copyPrivateFileIfPresent(input.targetPaths.databasePath, backupDatabasePath);
+        copyPrivateFileIfPresent(`${input.targetPaths.databasePath}-wal`, `${backupDatabasePath}-wal`);
+        copyPrivateFileIfPresent(`${input.targetPaths.databasePath}-shm`, `${backupDatabasePath}-shm`);
+        copyPrivateFileIfPresent(input.targetPaths.networkSecretPath, backupSecretPath);
         activationStarted = true;
         removeStorageSidecarsAndSecret(input.targetPaths);
         moveIfPresent(stageSecretPath, input.targetPaths.networkSecretPath);
@@ -124,16 +129,10 @@ const moveIfPresent = (source: string, destination: string) => {
   }
 };
 
-const copyFileWithModeIfPresent = (source: string, destination: string) => {
+const copyPrivateFileIfPresent = (source: string, destination: string) => {
   if (existsSync(source)) {
     copyFileSync(source, destination);
     chmodSync(destination, 0o600);
-  }
-};
-
-const copyFileIfPresent = (source: string, destination: string) => {
-  if (existsSync(source)) {
-    copyFileSync(source, destination);
   }
 };
 

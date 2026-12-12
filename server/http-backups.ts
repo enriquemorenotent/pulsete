@@ -1,42 +1,57 @@
 import { z } from 'zod';
-import type { ServerResponse } from 'node:http';
-import { badRequest } from './app-error.js';
+import type { IncomingMessage, ServerResponse } from 'node:http';
 import {
-  backupBodyLimitBytes,
-  readBytes,
-  readJson,
-  writeJson,
-} from './http-utils.js';
+  backupFileLimitBytes, backupPasswordError, maxPasswordBytes, protectedUploadType,
+} from '../shared/backup.js';
+import { badRequest } from './app-error.js';
+import { readBytes, readJson, writeJson } from './http-utils.js';
 import type { BackupRouteArgs } from './http-types.js';
-import type { BrowserPreferences } from './storage-backup.js';
 
 const exportInputSchema = z.object({
+  password: z.string(),
   browserPreferences: z.record(z.string(), z.string()).optional(),
 });
 
 export const handleBackupRoutes = async ({ req, res, pathname, context }: BackupRouteArgs) => {
   if (req.method === 'POST' && pathname === '/api/backups/export') {
-    const input = readExportInput(await readJson(req, 1024 * 1024));
-    const backup = context.backups.export(input.browserPreferences);
+    res.setHeader('Cache-Control', 'no-store');
+    const result = exportInputSchema.safeParse(await readJson(req, 1024 * 1024));
+    if (!result.success) throw badRequest('A backup password is required.');
+    const { browserPreferences, password } = result.data;
+    const problem = backupPasswordError(password);
+    if (problem) throw badRequest(problem);
+    const backup = await context.backups.export(browserPreferences ?? {}, password);
     writeBackupDownload(res, backup.fileName, backup.content);
     return true;
   }
   if (req.method === 'POST' && pathname === '/api/backups/import') {
-    const result = context.backups.import(await readBytes(req, backupBodyLimitBytes));
+    res.setHeader('Cache-Control', 'no-store');
+    const { file, password } = await readUpload(req);
+    const result = await context.backups.import(file, password);
     writeJson(res, 200, result);
     return true;
   }
   return false;
 };
 
-const readExportInput = (body: unknown): { browserPreferences: BrowserPreferences } => {
-  const result = exportInputSchema.safeParse(body);
-  if (!result.success) {
-    throw badRequest('Invalid backup export payload');
+const readUpload = async (req: IncomingMessage) => {
+  if (req.headers['content-type'] !== protectedUploadType) {
+    return { file: await readBytes(req, backupFileLimitBytes) };
   }
-  return {
-    browserPreferences: result.data.browserPreferences ?? {},
-  };
+  const bytes = await readBytes(req, backupFileLimitBytes + 2 + maxPasswordBytes);
+  const length = bytes.length >= 2 ? bytes.readUInt16BE() : 0;
+  if (!length || length > maxPasswordBytes || bytes.length <= length + 2) {
+    throw badRequest('Invalid backup upload');
+  }
+  const encoded = bytes.subarray(2, 2 + length);
+  try {
+    const password = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(encoded);
+    return { file: bytes.subarray(2 + length), password };
+  } catch {
+    throw badRequest('Invalid backup password');
+  } finally {
+    encoded.fill(0);
+  }
 };
 
 const writeBackupDownload = (res: ServerResponse, fileName: string, content: Buffer) => {

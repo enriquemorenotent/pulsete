@@ -4,8 +4,8 @@ import type { RuntimeHttpApi } from './runtime.js';
 import type { BrowserPreferences, StorageBackupDownload } from './storage-backup.js';
 
 export type BackupHttpApi = {
-  export(browserPreferences: BrowserPreferences): StorageBackupDownload;
-  import(backupContent: Buffer): { browserPreferences: BrowserPreferences };
+  export(browserPreferences: BrowserPreferences, password: string): Promise<StorageBackupDownload>;
+  import(backupContent: Buffer, password?: string): Promise<{ browserPreferences: BrowserPreferences }>;
 };
 
 export type HttpContext = RuntimeHttpApi & { backups: BackupHttpApi };

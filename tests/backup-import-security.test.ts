@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
 import { gzipSync } from 'node:zlib';
-import { decodeBackupArchive } from '../server/storage-backup-format.js';
+import { legacySnapshot } from './helpers/backup-fixtures.js';
 import { createHttpHandler } from '../server/http-router.js';
 import { RuntimeHost } from '../server/runtime-host.js';
 import { currentStorageSchemaVersion } from '../server/storage-migrations.js';
@@ -23,7 +23,7 @@ type BackupEnvelope = {
 test('backup import rejects a current database with missing columns before replacement', async () => {
   const context = await createBackupServer();
   try {
-    const backup = createDamagedBackup(context, (db) => {
+    const backup = legacyBackup(context, (db) => {
       db.exec('ALTER TABLE networks DROP COLUMN host');
     });
 
@@ -36,21 +36,21 @@ test('backup import rejects a current database with missing columns before repla
 test('backup import rejects a missing inbox index before replacing the workspace', async t => {
   const context = await createBackupServer();
   t.after(() => context.close());
-  const backup = createDamagedBackup(context, db => db.exec('DROP TABLE inbox_unread'));
+  const backup = legacyBackup(context, db => db.exec('DROP TABLE inbox_unread'));
   await assertRejectedImportPreservesRuntime(context, backup, 400);
 });
 
 test('backup import rejects missing history positions before replacing the workspace', async t => {
   const context = await createBackupServer();
   t.after(() => context.close());
-  const backup = createDamagedBackup(context, db => db.exec('DROP TABLE history_positions'));
+  const backup = legacyBackup(context, db => db.exec('DROP TABLE history_positions'));
   await assertRejectedImportPreservesRuntime(context, backup, 400);
 });
 
 test('backup import rejects invalid relational data before replacement', async () => {
   const context = await createBackupServer();
   try {
-    const backup = createDamagedBackup(context, (db) => {
+    const backup = legacyBackup(context, (db) => {
       db.exec('PRAGMA foreign_keys = OFF');
       db.prepare(`INSERT INTO buffers
         (id, networkId, kind, target, targetKey, isOpen, unread, priorityUnread,
@@ -69,7 +69,7 @@ test('backup import rejects invalid relational data before replacement', async (
 test('backup import rejects migration failures before replacement', async () => {
   const context = await createBackupServer();
   try {
-    const backup = createDamagedBackup(context, (db, envelope) => {
+    const backup = legacyBackup(context, (db, envelope) => {
       db.exec(`
         DROP TRIGGER IF EXISTS message_search_ai;
         DROP TRIGGER IF EXISTS message_search_ad;
@@ -91,7 +91,7 @@ test('backup import rejects migration failures before replacement', async () => 
 test('backup import migrates a valid older candidate before replacement', async () => {
   const context = await createBackupServer();
   try {
-    const backup = createDamagedBackup(context, (db, envelope) => {
+    const backup = legacyBackup(context, (db, envelope) => {
       db.exec(`
         DROP INDEX IF EXISTS idx_messages_buffer_pinned;
         DROP INDEX IF EXISTS idx_inbox_saved;
@@ -119,7 +119,7 @@ test('backup import migrates a valid older candidate before replacement', async 
 test('backup import rejects snapshots with invalid app data before replacement', async () => {
   const context = await createBackupServer();
   try {
-    const backup = createDamagedBackup(context, (db) => {
+    const backup = legacyBackup(context, (db) => {
       db.exec('UPDATE networks SET port = 0, workspaceOpen = 1');
     });
 
@@ -132,7 +132,7 @@ test('backup import rejects snapshots with invalid app data before replacement',
 test('backup import rejects a mismatched encryption secret before replacement', async () => {
   const context = await createBackupServer();
   try {
-    const backup = createDamagedBackup(context, (_db, envelope) => {
+    const backup = legacyBackup(context, (_db, envelope) => {
       envelope.secret = Buffer.alloc(32, 7).toString('base64');
     });
 
@@ -145,7 +145,7 @@ test('backup import rejects a mismatched encryption secret before replacement', 
 test('backup import leaves the runtime usable when safety-backup creation fails', async () => {
   const context = await createBackupServer();
   try {
-    const backup = context.host.currentStorage().exportBackup({}).content;
+    const backup = legacyBackup(context);
     writeFileSync(join(context.dir, 'backups'), 'not a directory');
     await assertRejectedImportPreservesRuntime(context, backup, 500);
   } finally {
@@ -156,7 +156,7 @@ test('backup import leaves the runtime usable when safety-backup creation fails'
 test('backup import restores the original database when replacement startup fails', async () => {
   const context = await createBackupServer();
   try {
-    const backup = createDamagedBackup(context, (db) => {
+    const backup = legacyBackup(context, (db) => {
       db.exec(`
         CREATE TABLE restore_open_counter (value INTEGER NOT NULL);
         INSERT INTO restore_open_counter (value) VALUES (0);
@@ -201,19 +201,16 @@ const importBackup = (
   body: Buffer.from(backup),
 });
 
-const createDamagedBackup = (
+const legacyBackup = (
   context: Awaited<ReturnType<typeof createBackupServer>>,
-  mutate: (db: SqliteDb, envelope: BackupEnvelope) => void,
+  mutate?: (db: SqliteDb, envelope: BackupEnvelope) => void,
 ) => {
-  const backup = context.host.currentStorage().exportBackup({}).content;
-  const archive = decodeBackupArchive(backup);
-  const envelope = { ...(archive.metadata as BackupEnvelope), format: 'pulsete.backup.v1',
-    database: archive.database.toString('base64') };
   const databasePath = join(context.dir, 'candidate.sqlite');
-  writeFileSync(databasePath, Buffer.from(envelope.database, 'base64'));
+  const envelope = { ...legacySnapshot(context.host.currentStorage().databasePath, databasePath),
+    format: 'pulsete.backup.v1', database: '' };
   const db = openSqliteDatabase(databasePath);
   try {
-    mutate(db, envelope);
+    mutate?.(db, envelope);
   } finally {
     db.close();
   }

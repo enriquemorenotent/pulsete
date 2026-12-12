@@ -10,13 +10,13 @@ import type {
 } from './contact-notifications/settings.js';
 import { PreferencesAvatarSection } from './PreferencesAvatarSection.js';
 import { PreferencesAiSection } from './PreferencesAiSection.js';
-import { PreferencesBackupSection } from './PreferencesBackupSection.js';
+import { PreferencesBackupSection, type PreferencesBackupSectionProps } from './PreferencesBackupSection.js';
 import { PreferencesMediaSection } from './PreferencesMediaSection.js';
 import { PreferencesNotificationsPanel } from './PreferencesNotificationsPanel.js';
 import type { MediaVisibilitySettings } from './media-visibility-settings.js';
 import type { UserAvatarSettings } from './user-avatars/settings.js';
 
-export type PreferencesDialogBodyProps = {
+export type PreferencesDialogBodyProps = PreferencesBackupSectionProps & {
   resumeSession: boolean;
   onSetResumeSession: (enabled: boolean) => void;
   aiReplySuggestionsEnabled: boolean;
@@ -41,8 +41,6 @@ export type PreferencesDialogBodyProps = {
   onRemoveMutedNick: (mutedNickId: string) => Promise<boolean>;
   onSetMediaVisibilityMode: (mode: MediaVisibilitySettings['mode']) => void;
   onSetExternalAvatarsEnabled: (enabled: boolean) => void;
-  onExportBackup: () => Promise<void>;
-  onImportBackup: (file: Blob) => Promise<void>;
 };
 
 const categories = [

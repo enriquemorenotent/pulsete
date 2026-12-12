@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { backupPassword } from './helpers/backup-fixtures.js';
 import { ApiRequestError, ApiResponseError, requestJson, requestResponse, readJsonResponse } from '../web/src/api-request.js';
 import { api } from '../web/src/client.js';
 import { aiAssistantApi } from '../web/src/ai-assistant-client.js';
@@ -12,7 +13,7 @@ test('all client paths share HTTP error handling and preserve status', async t =
     () => api.downloadBufferHistory('a'),
     () => aiAssistantApi.status(),
     () => aiAssistantApi.ask('a', {} as Parameters<typeof aiAssistantApi.ask>[1]),
-    () => downloadFullBackup(),
+    () => downloadFullBackup(backupPassword),
     () => importFullBackup(new Blob(['backup'])),
   ];
   for (const call of calls) {

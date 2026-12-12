@@ -1,9 +1,11 @@
 import assert from 'node:assert/strict';
-import { mkdtempSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { decodeBackupArchive, encodeBackupArchive } from '../server/storage-backup-format.js';
+import { backupPassword, legacyBinaryBackup, legacySnapshot } from './helpers/backup-fixtures.js';
+import { protectedBackupUpload } from '../web/src/backup-client.js';
+import { encryptedBackupMagic, protectedUploadType } from '../shared/backup.js';
 import test from 'node:test';
 import { createHttpHandler } from '../server/http-router.js';
 import { RuntimeHost } from '../server/runtime-host.js';
@@ -31,6 +33,7 @@ test('backup export and import fully replace stored app data', async () => {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
+        password: backupPassword,
         browserPreferences: {
           'pulsete.sidebar.width': '320',
           ignored: 'value',
@@ -40,12 +43,16 @@ test('backup export and import fully replace stored app data', async () => {
     const backup = Buffer.from(await exportResponse.arrayBuffer());
 
     assert.equal(exportResponse.status, 200);
+    assert.equal(exportResponse.headers.get('cache-control'), 'no-store');
+    assert.equal(backup.subarray(0, encryptedBackupMagic.length).toString(), encryptedBackupMagic);
+    assert.ok(!backup.includes(readFileSync(join(context.dir, 'pulsete.secret'), 'utf8').trim()));
+    assert.ok(!backup.includes(backupPassword));
     assert.match(exportResponse.headers.get('content-disposition') ?? '', /pulsete-backup-.+\.pulsete-backup/);
 
     context.host.currentStorage().networks.upsert(createNetworkInput({ name: 'ThrowawayNet' }));
     const importResponse = await fetch(`http://127.0.0.1:${context.port}/api/backups/import`, {
       method: 'POST',
-      body: backup,
+      body: protectedBackupUpload(new Blob([backup]), backupPassword),
     });
     const importBody = await importResponse.json() as { browserPreferences: Record<string, string> };
     const restored = context.host.currentStorage();
@@ -103,6 +110,12 @@ test('backup export and import fully replace stored app data', async () => {
     const preRestoreBackup = readdirSync(join(context.dir, 'backups'))
       .find((name) => name.startsWith('pre-restore-'));
     assert.ok(preRestoreBackup);
+    assert.ok(!readdirSync(context.dir).some(name => name.startsWith('.pulsete-restore-')));
+    if (process.platform !== 'win32') {
+      const copy = join(context.dir, 'backups', preRestoreBackup);
+      assert.equal(statSync(copy).mode & 0o777, 0o700);
+      for (const file of ['db.sqlite', 'pulsete.secret']) assert.equal(statSync(join(copy, file)).mode & 0o777, 0o600);
+    }
     const preserved = openSqliteDatabase(join(context.dir, 'backups', preRestoreBackup, 'db.sqlite'));
     try {
       const names = preserved.prepare('SELECT name FROM networks ORDER BY name').all() as Array<{ name: string }>;
@@ -123,7 +136,7 @@ test('backup import closes existing sockets and new sockets read restored state'
     const exportResponse = await fetch(`http://127.0.0.1:${context.port}/api/backups/export`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ browserPreferences: {} }),
+      body: JSON.stringify({ password: backupPassword, browserPreferences: {} }),
     });
     const backup = Buffer.from(await exportResponse.arrayBuffer());
     socket = (await connectWebSocket(context.port)).socket;
@@ -132,7 +145,7 @@ test('backup import closes existing sockets and new sockets read restored state'
     context.host.currentStorage().networks.upsert(createNetworkInput({ name: 'AfterExportNet' }));
     const importResponse = await fetch(`http://127.0.0.1:${context.port}/api/backups/import`, {
       method: 'POST',
-      body: backup,
+      body: protectedBackupUpload(new Blob([backup]), backupPassword),
     });
     const closeDetails = await closePromise;
     const nextConnection = await connectWebSocket(context.port);
@@ -173,21 +186,15 @@ test('current-version backups must contain the durable user-state tables', async
   const context = await createBackupServer();
   try {
     seedBackupFixture(context.host);
-    const exportResponse = await fetch(`http://127.0.0.1:${context.port}/api/backups/export`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({}),
-    });
-    const archive = decodeBackupArchive(Buffer.from(await exportResponse.arrayBuffer()));
     const damagedPath = join(context.dir, 'damaged.sqlite');
-    writeFileSync(damagedPath, archive.database);
+    const metadata = legacySnapshot(context.host.currentStorage().databasePath, damagedPath);
     const db = openSqliteDatabase(damagedPath);
     db.exec('DROP TABLE buffer_drafts');
     db.close();
 
     const response = await fetch(`http://127.0.0.1:${context.port}/api/backups/import`, {
       method: 'POST',
-      body: Buffer.from(encodeBackupArchive(archive.metadata as object, readFileSync(damagedPath))),
+      body: Buffer.from(legacyBinaryBackup(metadata, readFileSync(damagedPath))),
     });
     const body = await response.json() as { message: string };
 
@@ -317,3 +324,29 @@ const createBackupServer = async () => {
       server.close((error) => (error ? reject(error) : resolve())));
   return { close, dir, host, port };
 };
+
+test('backup routes reject missing passwords and broken uploads without sending a download or changing the profile', async t => {
+  const context = await createBackupServer();
+  t.after(() => context.close());
+  const original = seedBackupFixture(context.host);
+  const base = `http://127.0.0.1:${context.port}/api/backups`;
+  for (const password of [undefined, null, '', 'short', ' '.repeat(24), 'x'.repeat(1025)]) {
+    const response = await fetch(base + '/export', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ password }),
+    });
+    assert.equal(response.status, 400);
+    assert.equal(response.headers.get('content-disposition'), null);
+    assert.equal(response.headers.get('cache-control'), 'no-store');
+    assert.match(await response.text(), /password/);
+  }
+  for (const bytes of [[], [0], [0, 0, 1], [0, 4, 0], [0, 1, 0xff, 0x7f], [0xff, 0xff, 0]]) {
+    const response = await fetch(base + '/import', {
+      method: 'POST', headers: { 'Content-Type': protectedUploadType }, body: Buffer.from(bytes),
+    });
+    assert.equal(response.status, 400);
+    assert.equal(response.headers.get('cache-control'), 'no-store');
+    assert.match(await response.text(), /Invalid backup/);
+  }
+  assert.equal(context.host.currentStorage().networks.getRuntime(original.networkId)?.password, 'secret-pass');
+  assert.ok(!readdirSync(context.dir).includes('backups'));
+});

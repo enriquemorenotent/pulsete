@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
 import { dirname } from 'node:path';
 import test from 'node:test';
+import { backupPassword } from './helpers/backup-fixtures.js';
 import {
   applyStorageMigrations,
   currentStorageSchemaVersion,
@@ -42,13 +43,13 @@ test('a future database is rejected before changing its journal, schema, files o
   assert.deepEqual(readFileSync(file), before);
 });
 
-test('export refuses to mislabel a database upgraded while open', () => {
+test('export refuses to mislabel a database upgraded while open', async () => {
   const file = makeStorageFile();
   const storage = new Storage(file);
   const newer = openSqliteDatabase(file);
   try {
     newer.exec(`PRAGMA user_version = ${currentStorageSchemaVersion + 1}`);
-    assert.throws(() => storage.exportBackup({}), /Update Pulsete/);
+    await assert.rejects(storage.exportBackup({}, backupPassword), /Update Pulsete/);
   } finally {
     newer.close();
     storage.close();

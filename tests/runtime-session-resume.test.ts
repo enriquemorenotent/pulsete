@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { backupPassword } from './helpers/backup-fixtures.js';
 import { createRuntime } from '../server/runtime.js';
 import { RuntimeHost } from '../server/runtime-host.js';
 import { startPulseteServer } from '../server/server-app.js';
@@ -216,8 +217,9 @@ test('validating and importing a backup never schedules its saved connections', 
     host.http.preferences.update({ resumeSession: true });
     storage.session.setActive(id, true);
     storage.session.selectBuffer(storage.conversations.getServerBuffer(id)!.id);
-    const backup = storage.exportBackup({});
-    host.http.backups.import(backup.content);
+    const backup = await host.http.backups.export({}, backupPassword);
+    assert.deepEqual(storage.session.networkIds(), [id]);
+    await host.http.backups.import(backup.content, backupPassword);
     assert.equal(host.ws.snapshot().preferences.resumeSession, true);
     assert.equal(host.ws.snapshot().resumeBufferId, undefined);
     assert.deepEqual(host.currentStorage().session.networkIds(), []);

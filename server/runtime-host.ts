@@ -2,7 +2,7 @@ import type WebSocket from 'ws';
 import type { PickDccFile } from '../shared/dcc.js';
 import { appSnapshotSchema } from '../shared/protocol-app.js';
 import type { ClientMessage } from '../shared/protocol-messages.js';
-import { badRequest } from './app-error.js';
+import { badRequest, serviceUnavailable } from './app-error.js';
 import { createRuntime, type Runtime, type RuntimeHttpApi } from './runtime.js';
 import { Storage } from './storage.js';
 import {
@@ -18,6 +18,8 @@ export class RuntimeHost {
   private storage: Storage;
   private readonly pickDccFile?: PickDccFile;
   private runtime: Runtime;
+  private backupRunning = false;
+  private closed = false;
   readonly http: RuntimeHttpApi & { backups: BackupHttpApi };
   readonly ws: RuntimeWebSocketApi;
 
@@ -44,8 +46,8 @@ export class RuntimeHost {
   }
 
   close() {
-    this.runtime.gateway.close();
-    this.storage.close();
+    this.closed = true;
+    this.closeOpenedRuntime({ runtime: this.runtime, storage: this.storage });
   }
 
   private openRuntime(paths = this.paths, seedDefaultNetworks = false) {
@@ -61,13 +63,35 @@ export class RuntimeHost {
     }
   }
 
-  private restore(backupContent: Buffer) {
-    const prepared = prepareStorageBackupRestore({ backupContent, paths: this.paths });
+  private async runBackup<T>(action: () => Promise<T>): Promise<T> {
+    if (this.closed) throw serviceUnavailable('Pulsete is closing.');
+    if (this.backupRunning) throw serviceUnavailable('Another backup operation is in progress.');
+    this.backupRunning = true;
     try {
+      return await action();
+    } finally {
+      this.backupRunning = false;
+    }
+  }
+
+  private async checkedBackup(backupContent: Buffer, password?: string) {
+    const prepared = await prepareStorageBackupRestore({ backupContent, password, paths: this.paths });
+    try {
+      if (this.closed) throw serviceUnavailable('Pulsete is closing.');
       this.validateRestoreCandidate(prepared);
+      return prepared;
+    } catch (error) {
+      prepared.dispose();
+      throw error;
+    }
+  }
+
+  private async restore(backupContent: Buffer, password?: string) {
+    const prepared = await this.checkedBackup(backupContent, password);
+    try {
       const replacement = prepared.stageReplacement();
       try {
-        this.close();
+        this.closeOpenedRuntime({ runtime: this.runtime, storage: this.storage });
         let current: ReturnType<RuntimeHost['openRuntime']> | null = null;
         try {
           replacement.activate();
@@ -97,29 +121,23 @@ export class RuntimeHost {
   }
 
   private validateRestoreCandidate(prepared: PreparedStorageRestore) {
-    let candidate: ReturnType<RuntimeHost['openRuntime']> | null = null;
     try {
-      candidate = this.openRuntime(prepared.paths);
-      // Import workspace settings and history, never a backup's live session.
-      candidate.storage.session.clear();
-      this.assertRuntimeHealthy(candidate);
-      const validatedCandidate = candidate;
-      candidate = null;
-      this.closeOpenedRuntime(validatedCandidate);
+      const candidate = this.openRuntime(prepared.paths);
+      try {
+        // Import workspace settings and history, never a backup's live session.
+        candidate.storage.session.clear();
+        this.assertRuntimeHealthy(candidate);
+      } finally {
+        this.closeOpenedRuntime(candidate);
+      }
       prepared.validateDatabase();
     } catch {
       throw badRequest('Invalid backup database');
-    } finally {
-      if (candidate) {
-        this.closeOpenedRuntime(candidate);
-      }
     }
   }
 
   private assertRuntimeHealthy(current: ReturnType<RuntimeHost['openRuntime']>) {
-    for (const network of current.storage.networks.list()) {
-      current.storage.networks.getRuntime(network.id);
-    }
+    current.storage.verifySavedCredentials();
     appSnapshotSchema.parse(current.runtime.ws.snapshot());
   }
 
@@ -206,8 +224,14 @@ export class RuntimeHost {
         source: (id) => this.runtime.http.avatarOverrides.source(id),
       },
       backups: {
-        export: (browserPreferences) => this.storage.exportBackup(browserPreferences),
-        import: (backupContent) => this.restore(backupContent),
+        export: (browserPreferences, password) => this.runBackup(async () => {
+          const file = await this.storage.exportBackup(browserPreferences, password);
+          // Open the actual encrypted file via the import path, without staging any replacement.
+          const verified = await this.checkedBackup(file.content, password);
+          verified.dispose();
+          return file;
+        }),
+        import: (content, password) => this.runBackup(() => this.restore(content, password)),
       },
     };
   }

@@ -10,7 +10,7 @@
   <a href="https://github.com/enriquemorenotent/pulsete/releases/latest">
     <img alt="Latest release" src="https://img.shields.io/github/v/release/enriquemorenotent/pulsete?style=flat-square">
   </a>
-  <a href="https://github.com/enriquemorenotent/pulsete/releases/download/v0.1.66/pulsete_0.1.66_amd64.deb">
+  <a href="https://github.com/enriquemorenotent/pulsete/releases/download/v0.1.67/pulsete_0.1.67_amd64.deb">
     <img alt="Ubuntu deb package" src="https://img.shields.io/badge/Ubuntu%2024.04-.deb-E95420?style=flat-square&logo=ubuntu&logoColor=white">
   </a>
   <a href="./LICENSE">
@@ -46,6 +46,7 @@ packaging are planned, but not part of the current release flow yet.
 | Automatic reconnect | Pulsete keeps trying after a connection drops. Use **Retry now** to skip the countdown or **Stop** to stay offline. |
 | Unconfirmed messages | On networks that confirm sends, Pulsete keeps unconfirmed text after a disconnect or restart. Edit it, retry it, or dismiss it without sending. |
 | Offline catch-up | On supported networks, Pulsete checks for missed messages when you reconnect and adds them to the inbox without sending alerts. |
+| Encrypted backups | Protect your backup with a password. Pulsete checks that it can restore the file before you download it. |
 | Offline-friendly UI | Disconnected networks stay visible, with channel and query logs still selectable. |
 | Native Ubuntu package | GitHub Releases ship an Electron desktop app as a `.deb` for Ubuntu 24.04. |
 | APT updates | The `.deb` registers the Pulsete APT repository so later updates arrive through `apt upgrade`. |
@@ -57,8 +58,8 @@ Download the latest package from [GitHub Releases][latest-release], or install
 the current amd64 package directly:
 
 ```sh
-curl -fLO https://github.com/enriquemorenotent/pulsete/releases/download/v0.1.66/pulsete_0.1.66_amd64.deb
-sudo apt install ./pulsete_0.1.66_amd64.deb
+curl -fLO https://github.com/enriquemorenotent/pulsete/releases/download/v0.1.67/pulsete_0.1.67_amd64.deb
+sudo apt install ./pulsete_0.1.67_amd64.deb
 ```
 
 Installing the `.deb` also installs the Pulsete APT source and signing key.
@@ -120,18 +121,31 @@ npm run dist:linux
 
 The generated `.deb` is written to `release/`.
 
-## Data Locations
+## Backup and Restore
 
-Full backups include the SQLite database and saved-password key. New exports use
-the binary `pulsete.backup.v2` format to avoid the old base64 text-size limit.
-Imports still accept legacy `pulsete.backup.v1` files. New backups require a
-version of Pulsete that supports v2; versions through 0.1.7 cannot import them.
-Backup files remain unencrypted. Import replaces the current profile and retains
-its previous database and key in the local `backups/pre-restore-*` directory.
-The existing 512 MiB compressed import limit still applies. The desktop app runs
-its local server in a background process so backup work does not freeze the
-window. Backup & Restore asks for confirmation before replacing data and shows
-an activity indicator while preparing or restoring the file.
+Open **Preferences → Backup → Export Backup**. Enter and confirm a password
+of at least 12 characters. **Keep the password somewhere safe. Pulsete can’t
+recover it.** The encrypted file includes your chat history, drafts, settings,
+networks, and the key for saved passwords.
+
+Before downloading a backup, Pulsete decrypts it and opens a temporary copy.
+It checks the database, saved credentials, and workspace without connecting to
+IRC or replacing your profile. The finished file must fit the 512 MiB restore
+limit. Large histories can take a while to check.
+
+To restore, select **Choose Backup**, enter the password if prompted, then
+select **Replace and import**. Pulsete checks the file before disconnecting
+or replacing any data. An incorrect password or damaged file leaves the
+current profile intact. A successful restore keeps a local, unencrypted copy
+of the previous database and key in `backups/pre-restore-*` in the app’s
+data folder.
+
+New exports use the encrypted `pulsete.backup.v3` format. Versions through
+0.1.66 cannot open these files. Pulsete still imports older unencrypted v1
+and v2 backups without a password. Creating a new export leaves existing
+backup files unchanged.
+
+## Data Locations
 
 New or previously empty app profiles include Libera.Chat and OFTC as saved
 networks, using TLS on port 6697. They do not connect or join channels until

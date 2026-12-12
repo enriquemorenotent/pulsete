@@ -1,9 +1,11 @@
 import assert from 'node:assert/strict';
-import { mkdtempSync, writeFileSync } from 'node:fs';
+import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
-import { decodeBackupArchive } from '../server/storage-backup-format.js';
+import { backupPassword } from './helpers/backup-fixtures.js';
+import { unlockBackup } from '../server/backup-encryption.js';
+import { extractBackupArchive } from '../server/storage-backup-format.js';
 import { currentStorageSchemaVersion } from '../server/storage-migrations.js';
 import { makeStorageFile, openSqliteDatabase, Storage } from './helpers/storage-test-helpers.js';
 import { createNetworkInput } from './helpers/runtime-test-common.js';
@@ -80,17 +82,16 @@ test('clearing a PM transcript removes its pins', () => {
   storage.close();
 });
 
-test('database backups include message pin metadata', () => {
+test('database backups include message pin metadata', async () => {
   const storage = new Storage(makeStorageFile());
   const network = storage.networks.upsert(createNetworkInput());
   storage.conversations.upsertQuery(network.id, 'Alice');
   const message = appendQueryMessage(storage, network.id, 'backup-pin', 1, false);
   storage.conversations.setMessagePinned(message.id, true, 777);
 
-  const backup = storage.exportBackup({});
-  const archive = decodeBackupArchive(backup.content);
+  const backup = await storage.exportBackup({}, backupPassword);
   const backupFile = join(mkdtempSync(join(tmpdir(), 'pulsete-pin-backup-')), 'backup.sqlite');
-  writeFileSync(backupFile, archive.database);
+  await extractBackupArchive(await unlockBackup(backup.content, backupPassword), backupFile);
   const backupDb = openSqliteDatabase(backupFile);
   const row = backupDb.prepare('SELECT pinnedAt FROM messages WHERE id = ?').get(message.id) as {
     pinnedAt: number | null;

@@ -10,6 +10,7 @@ import { resolveAppPaths, type AppPaths } from './app-paths.js';
 import { StorageConversationsRepository } from './storage-conversations-repository.js';
 import { StorageFriendsRepository } from './storage-friends-repository.js';
 import { StorageMutedNicksRepository } from './storage-muted-nicks-repository.js';
+import { readNordVpnCredentials } from './storage-nordvpn.js';
 import { StorageNetworksRepository } from './storage-networks-repository.js';
 import { StorageNickEmojisRepository } from './storage-nick-emojis-repository.js';
 import { StoragePreferencesRepository } from './storage-preferences-repository.js';
@@ -79,9 +80,17 @@ export class Storage {
     return createStorageSnapshot(this.snapshotSource);
   }
 
-  exportBackup(browserPreferences: BrowserPreferences) {
+  verifySavedCredentials() {
+    const networks = this.networks.list();
+    // Proxy credentials can outlive the last network that used them.
+    if (!networks.length) readNordVpnCredentials(this.db, this.secretBox);
+    for (const network of networks) this.networks.getRuntime(network.id);
+  }
+
+  exportBackup(browserPreferences: BrowserPreferences, password: string) {
     return createStorageBackup({
       browserPreferences,
+      password,
       db: this.db,
       paths: this.paths,
     });

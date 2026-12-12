@@ -3,10 +3,11 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
+import { backupPassword } from './helpers/backup-fixtures.js';
 import { RuntimeHost } from '../server/runtime-host.js';
 import { openSqliteDatabase } from '../server/storage-sqlite.js';
 
-test('a database larger than the old base64 string limit exports and restores', () => {
+test('a database larger than the old base64 string limit exports and restores', async () => {
   const directory = mkdtempSync(join(tmpdir(), 'pulsete-large-backup-'));
   const source = new RuntimeHost(join(directory, 'source.sqlite'));
   const target = new RuntimeHost(join(directory, 'target', 'db.sqlite'));
@@ -19,8 +20,8 @@ test('a database larger than the old base64 string limit exports and restores', 
     } finally {
       db.close();
     }
-    const backup = source.http.backups.export({});
-    target.http.backups.import(backup.content);
+    const backup = await source.http.backups.export({}, backupPassword);
+    await target.http.backups.import(backup.content, backupPassword);
     const restored = openSqliteDatabase(target.currentStorage().databasePath);
     try {
       assert.deepEqual(restored.prepare(
