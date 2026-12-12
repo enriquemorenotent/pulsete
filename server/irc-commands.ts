@@ -1,8 +1,10 @@
 import { isSameIrcIdentifier } from './irc-parser.js';
 import { hasNegotiatedCapability } from './irc-capabilities.js';
+import { chatDraft, chatPayload } from './irc-message-text.js';
 import { createSelfActionMessage, createSelfMessage, sendTrackedRaw } from './irc-connection-io.js';
 import { emitMessage, emitStatus } from './irc-emit.js';
 import { createChannelReplyContext, createMessageReplyContext, createNickReplyContext } from './irc-reply-context.js';
+import type { SendReceipt } from './irc-reply-context-types.js';
 import type { IrcConnectionState } from './irc-types.js';
 
 const isCommandLikeMessage = (text: string) => text.trimStart().startsWith('!');
@@ -27,34 +29,31 @@ export const part = (connection: IrcConnectionState, channel: string, reason = '
   return sendTrackedRaw(connection, `PART ${channel} :${reason}`, sourceTarget, createChannelReplyContext(sourceTarget, channel, 'part'));
 };
 
-export const say = (connection: IrcConnectionState, target: string, text: string, sourceTarget = target) => {
-  const useEchoMessage = hasNegotiatedCapability(connection.lifecycle.capabilities, 'echo-message');
-  const selfMessage = useEchoMessage ? null : createSelfMessage(connection, target, text);
-  if (sendTrackedRaw(
-    connection,
-    `PRIVMSG ${target} :${text}`,
-    sourceTarget,
-    createMessageReplyContext(sourceTarget, target, selfMessage?.id, 'PRIVMSG', isCommandLikeMessage(text),
-      isSameIrcIdentifier(sourceTarget, target, connection.lifecycle.serverSupport.rules.caseMapping) && !text.startsWith('/') ? text : `/msg ${target} ${text}`),
-  ) && selfMessage) {
-    emitMessage(connection, selfMessage);
-  }
-};
+export const say = (
+  connection: IrcConnectionState, target: string, text: string, sourceTarget = target, receipt?: SendReceipt,
+) => sendChatMessage(connection, target, text, sourceTarget, false, receipt);
 
-export const action = (connection: IrcConnectionState, target: string, text: string, sourceTarget = target) => {
-  const useEchoMessage = hasNegotiatedCapability(connection.lifecycle.capabilities, 'echo-message');
-  const selfMessage = useEchoMessage ? null : createSelfActionMessage(connection, target, text);
-  if (
-    sendTrackedRaw(
-      connection,
-      `PRIVMSG ${target} :\u0001ACTION ${text}\u0001`,
-      sourceTarget,
-      createMessageReplyContext(sourceTarget, target, selfMessage?.id, 'PRIVMSG', false,
-        isSameIrcIdentifier(sourceTarget, target, connection.lifecycle.serverSupport.rules.caseMapping) ? `/me ${text}` : undefined),
-    )
-    && selfMessage
-  ) {
-    emitMessage(connection, selfMessage);
+export const action = (
+  connection: IrcConnectionState, target: string, text: string, sourceTarget = target, receipt?: SendReceipt,
+) => sendChatMessage(connection, target, text, sourceTarget, true, receipt);
+
+const sendChatMessage = (
+  connection: IrcConnectionState, target: string, text: string, sourceTarget: string, action: boolean, receipt?: SendReceipt,
+) => {
+  const { capabilities, serverSupport } = connection.lifecycle;
+  const waitForReply = hasNegotiatedCapability(capabilities, 'echo-message')
+    || (!!receipt && hasNegotiatedCapability(capabilities, 'labeled-response'));
+  const self = (action ? createSelfActionMessage : createSelfMessage)(connection, target, text);
+  const local = isSameIrcIdentifier(sourceTarget, target, serverSupport.rules.caseMapping);
+  const retryDraft = chatDraft(target, text, action, local);
+  const context = createMessageReplyContext(sourceTarget, target, waitForReply ? undefined : self.id,
+    'PRIVMSG', !action && isCommandLikeMessage(text), retryDraft);
+  if (waitForReply) context.pendingMessage = self;
+  context.receipt = receipt;
+  const payload = chatPayload(text, action);
+  if (sendTrackedRaw(connection, `PRIVMSG ${target} :${payload}`, sourceTarget, context) && !waitForReply) {
+    emitMessage(connection, self);
+    receipt?.settle('confirmed');
   }
 };
 

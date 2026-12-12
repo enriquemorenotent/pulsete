@@ -1,4 +1,5 @@
 import type { BufferState } from '../../shared/protocol-chat.js';
+import type { ClientMessage } from '../../shared/protocol-messages.js';
 import {
   type AppActionContext,
   readConversation,
@@ -183,6 +184,8 @@ export const createChatActions = ({
     openChannelList,
     openMentionedChannel,
     requestWhois,
+    resolveOutgoing: (bufferId: string, id: string, action: Extract<ClientMessage, { type: 'message.resolve' }>['action']) =>
+      sendGatewayMessage({ type: 'message.resolve', bufferId, id, action }),
     setChannelVoice: (nick: string, enabled: boolean) => {
       const { mode, selectedBuffer } = readWorkspace(getState, getWorkspace);
       if (mode !== 'channel-connected' || selectedBuffer?.kind !== 'channel') return false;

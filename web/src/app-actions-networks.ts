@@ -95,11 +95,15 @@ export const createNetworkActions = ({
   };
 
   const reconnectNetwork = async (network: NetworkProfile) => {
-    const retrying = getState().domain.networkStates[network.id]?.reconnectAt !== undefined;
+    const state = getState();
+    const retrying = state.domain.networkStates[network.id]?.reconnectAt !== undefined;
+    const current = readWorkspace(getState, getWorkspace).selectedBuffer;
+    // Keep an open chat and its draft visible when reconnecting to retry a send.
+    const keepChat = current?.networkId === network.id && current.kind !== 'server';
     return executeMutation({
       request: () => api.connectNetwork(network.id),
       onSuccess: (result) => {
-        if (!retrying && result.serverBuffer) {
+        if (!retrying && !keepChat && result.serverBuffer) {
           selectBuffer(dispatch, result.serverBuffer);
         }
       },

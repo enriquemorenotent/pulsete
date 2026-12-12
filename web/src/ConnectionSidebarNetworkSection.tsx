@@ -143,12 +143,13 @@ export function ConnectionSidebarNetworkSection(
 					)}
 				>
 					<SidebarBufferGroup label="Channels">
-						{channelBuffers.map(({ buffer, selected }) => (
+						{channelBuffers.map(({ buffer, selected, sendUnconfirmed }) => (
 							<ConnectionSidebarBufferRow
 								key={buffer.id}
 								buffer={buffer}
 								dimmed={connection.childBuffersDimmed}
 								selected={selected}
+								sendUnconfirmed={sendUnconfirmed}
 								icon={Hash}
 								presence={null}
 								userAvatarsVisible={userAvatarsVisible}
@@ -179,12 +180,13 @@ export function ConnectionSidebarNetworkSection(
 					</SidebarBufferGroup>
 					{queryBuffers.length > 0 ? (
 						<SidebarBufferGroup label="Direct messages" className="mt-4">
-							{queryBuffers.map(({ buffer, selected }) => (
+							{queryBuffers.map(({ buffer, selected, sendUnconfirmed }) => (
 								<ConnectionSidebarBufferRow
 								key={buffer.id}
 								buffer={buffer}
 								dimmed={connection.childBuffersDimmed}
 								selected={selected}
+								sendUnconfirmed={sendUnconfirmed}
 								icon={MessageSquareMore}
 								presence={resolveQueryPresence(
 									connection.runtime,

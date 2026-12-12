@@ -1,5 +1,5 @@
 import { createChannelReplyContext, createWhoReplyContext } from './irc-reply-context-create.js';
-import { emitEvent, emitSendFailure, emitState, emitStatus } from './irc-emit.js';
+import { emitEvent, emitMessage, emitSendFailure, emitState, emitStatus } from './irc-emit.js';
 import { formatPingReply, isSelfNick } from './irc-handle-line-helpers.js';
 import { markTrackedNickOffline } from './irc-friend-presence-snapshots.js';
 import {
@@ -50,7 +50,11 @@ export const handleIrcLine = (connection: IrcConnectionState, line: string) => {
   if (history?.rejected(command, params)) return;
   if (command === '376' || command === '422') history?.discover();
   if (command === 'ACK' && replyLabel) {
-    connection.consumeReplyContext(command, params, nick, undefined, replyLabel);
+    const context = connection.consumeReplyContext(command, params, nick, undefined, replyLabel);
+    if (context?.kind === 'message' && context.pendingMessage) {
+      emitMessage(connection, context.pendingMessage);
+      context.receipt?.settle('confirmed');
+    }
     return;
   }
   if (handleRegistrationLine(connection, command, params, nick)) {
@@ -191,6 +195,7 @@ const handleNumericReply = (
   const allowNamesPayload = !replyContext?.background && replyContext?.kind === 'channel' && replyContext.operation === 'names';
   const allowWhoPayload = replyContext?.kind === 'who' && !replyContext.background;
   const isMessageSendFailure = replyContext?.kind === 'message' && getServerNumericStatusKind(command) === 'error';
+  if (isMessageSendFailure) replyContext.receipt?.settle('failed');
   for (const lineText of formatServerNumeric(command, params, { allowTopicPayload, allowNamesPayload, allowWhoPayload })) {
     if (isMessageSendFailure) {
       emitSendFailure(connection, {
@@ -216,6 +221,7 @@ const handleStandardReply = (
   const replyContext = connection.consumeReplyContext(command, params, nick, undefined, replyLabel);
   const replyTarget = replyContext && 'sourceTarget' in replyContext ? replyContext.sourceTarget : undefined;
   const isMessageSendFailure = replyContext?.kind === 'message' && command === 'FAIL';
+  if (isMessageSendFailure) replyContext.receipt?.settle('failed');
   for (const lineText of formatStandardReply(command, params)) {
     if (isMessageSendFailure && replyContext) {
       emitSendFailure(connection, {

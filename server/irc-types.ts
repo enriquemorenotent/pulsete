@@ -12,7 +12,7 @@ import type {
   IrcReplyTracker,
   IrcSocket,
 } from './irc-state-types.js';
-import type { PendingReplyContext } from './irc-reply-context-types.js';
+import type { PendingReplyContext, SendReceipt } from './irc-reply-context-types.js';
 import type { ChannelListEntry } from '../shared/protocol-chat.js';
 import type { MessageInput, RuntimeNetworkProfile } from './storage-types.js';
 
@@ -115,8 +115,8 @@ export type IrcConnectionMethods = {
   sendClientRaw(raw: string, sourceTarget?: string): boolean;
   join(channel: string, sourceTarget?: string, options?: { visiblePending?: boolean } | string): boolean;
   part(channel: string, reason?: string, sourceTarget?: string): boolean;
-  say(target: string, text: string, sourceTarget?: string): void;
-  action(target: string, text: string, sourceTarget?: string): void;
+  say(target: string, text: string, sourceTarget?: string, receipt?: SendReceipt): void;
+  action(target: string, text: string, sourceTarget?: string, receipt?: SendReceipt): void;
   setNick(nick: string, sourceTarget?: string): boolean;
   clearPendingNick(): void;
   confirmNick(newNick: string): void;

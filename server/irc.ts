@@ -8,7 +8,7 @@ import * as channelLists from './irc-channel-list.js';
 import * as channelState from './irc-channel-state.js';
 import * as replies from './irc-reply-state.js';
 import { createIrcConnectionState, type IrcConnectionOptions } from './irc-connection-state.js';
-import type { PendingReplyContext } from './irc-reply-context-types.js';
+import type { PendingReplyContext, SendReceipt } from './irc-reply-context-types.js';
 import type {
   ChannelSessionPhase,
   ChannelSessionState,
@@ -79,8 +79,12 @@ export class IrcConnection implements IrcConnectionState {
     return commands.join(this, channel, sourceTarget, options);
   }
   part(channel: string, reason = 'Leaving', sourceTarget = channel) { return commands.part(this, channel, reason, sourceTarget); }
-  say(target: string, text: string, sourceTarget = target) { commands.say(this, target, text, sourceTarget); }
-  action(target: string, text: string, sourceTarget = target) { commands.action(this, target, text, sourceTarget); }
+  say(target: string, text: string, sourceTarget = target, receipt?: SendReceipt) {
+    commands.say(this, target, text, sourceTarget, receipt);
+  }
+  action(target: string, text: string, sourceTarget = target, receipt?: SendReceipt) {
+    commands.action(this, target, text, sourceTarget, receipt);
+  }
   setNick(nick: string, sourceTarget = 'server') { return commands.setNick(this, nick, sourceTarget); }
 
   setFriendNicks(nicks: string[]) { friends.setFriendNicks(this, nicks); }

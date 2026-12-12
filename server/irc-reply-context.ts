@@ -1,4 +1,5 @@
 import { canRetainLateReply } from './irc-reply-context-types.js';
+import { chatPayload } from './irc-message-text.js';
 import {
   createChannelListReplyContext,
   createChannelReplyContext,
@@ -63,10 +64,25 @@ export const consumeReplyContext = (
   command: string,
   params: string[],
   nick: string | null,
-  _rawTarget?: string,
+  rawTarget?: string,
   label?: string | null
 ) => {
   const now = Date.now();
+
+  // Only live messages from our own nick enter this path. Without a label,
+  // consume one matching send in wire order, never just the latest target.
+  if (!label && command === 'PRIVMSG' && rawTarget) {
+    const index = contexts.findIndex(context => {
+      if (context.kind !== 'message' || !context.pendingMessage || context.label) return false;
+      const { kind, body } = context.pendingMessage;
+      return isSameIrcIdentifier(rawTarget, context.target, context.rules?.caseMapping)
+        && params[1] === chatPayload(body, kind === 'action');
+    });
+    if (index < 0) return null;
+    const context = contexts.splice(index, 1)[0]!;
+    context.action?.finish('confirmed');
+    return context;
+  }
 
   for (let index = contexts.length - 1; index >= 0; index -= 1) {
     const context = contexts[index]!;
@@ -112,6 +128,10 @@ export const consumeReplyContext = (
 
   const highestPriority = Math.max(...matches.map((match) => getReplyPriority(match.context)));
   const prioritized = matches.filter((match) => getReplyPriority(match.context) === highestPriority);
+  // An unlabeled error for a busy target cannot identify which text was
+  // rejected. Keep all candidates available for actual echoes or timeout.
+  if (!label && prioritized.length > 1 && (command === 'FAIL' || /^\d{3}$/.test(command) && command !== '301')
+    && prioritized.every(({ context }) => context.kind === 'message' && context.pendingMessage)) return null;
   if (isAmbiguousReplyMatch(prioritized, command) || shouldDiscardUntargetedRawModeMatches(prioritized, command)) {
     for (const match of prioritized) match.context.action?.finish('unknown');
     discardReplyContexts(contexts, prioritized);
@@ -120,17 +140,18 @@ export const consumeReplyContext = (
 
   const selected = selectReplyContext(prioritized, prefersFifoReplyOrder(command, params));
   if (selected.resolution.done) {
-    const failed = command === 'FAIL' || /^[45]\d{2}$/.test(command) || command === '263';
+    const failed = command === 'FAIL' || /^[45]\d{2}$/.test(command) || ['263', '716', '717'].includes(command);
     const messageConfirmation = !!label && (command === 'ACK' || (
       ['PRIVMSG', 'NOTICE', 'TAGMSG'].includes(command)
       && selected.context.kind === 'message'
+      && (!selected.context.pendingMessage || command === selected.context.outboundCommand)
       && isSameIrcIdentifier(params[0] ?? '', selected.context.target, selected.context.rules?.caseMapping)
     ));
     const outcome = failed ? 'failed'
       : command === 'WARN' || command === 'NOTE' || (selected.context.kind === 'message' && !messageConfirmation)
         ? 'unknown' : 'confirmed';
-    // Informational replies do not finish a labeled send; a failure may follow.
-    if (outcome === 'unknown' && selected.context.kind === 'message' && label) {
+    // Informational replies can precede the echo or a rejection.
+    if (outcome === 'unknown' && selected.context.kind === 'message' && (label || selected.context.pendingMessage)) {
       retargetMessageAwayContext(selected.context, command);
       return selected.context;
     }

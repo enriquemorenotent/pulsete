@@ -106,11 +106,22 @@ export const recoveredDraftSchema = z.object({
 });
 export type RecoveredDraft = z.infer<typeof recoveredDraftSchema>;
 
+export const outgoingMessageSchema = z.object({
+  id: z.string().uuid(),
+  target: z.string().min(1),
+  body: z.string().min(1).max(maxDraftCharacters),
+  kind: z.enum(['message', 'action']),
+  state: z.enum(['sending', 'unconfirmed']),
+  createdAt: z.number().int().nonnegative(),
+});
+export type OutgoingMessage = z.infer<typeof outgoingMessageSchema>;
+
 export const bufferDraftSchema = z.object({
   bufferId: z.string().min(1),
   networkId: z.string().min(1),
   body: z.string().max(maxDraftCharacters),
   recovered: z.array(recoveredDraftSchema).optional(),
+  outgoing: z.array(outgoingMessageSchema).optional(),
   updatedAt: z.number().int().nonnegative(),
 });
 export type BufferDraft = z.infer<typeof bufferDraftSchema>;

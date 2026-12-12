@@ -8,7 +8,7 @@ type CreateRuntimeWebSocketApiParams = {
   attachSocket(ws: WebSocket): void;
   detachSocket(ws: WebSocket): void;
   http: RuntimeHttpApi;
-  irc: Pick<RuntimeIrcService, 'join' | 'part' | 'sendMessage' | 'sendRaw'>;
+  irc: Pick<RuntimeIrcService, 'join' | 'part' | 'sendMessage' | 'resolveMessage' | 'sendRaw'>;
   sessions: RuntimeNetworkSessionService;
   snapshot: RuntimeWebSocketApi['snapshot'];
 };
@@ -29,7 +29,7 @@ export const createRuntimeWebSocketApi = ({
 
 type RuntimeClientMessageDispatcher = {
   http: RuntimeHttpApi;
-  irc: Pick<RuntimeIrcService, 'join' | 'part' | 'sendMessage' | 'sendRaw'>;
+  irc: CreateRuntimeWebSocketApiParams['irc'];
   sessions: RuntimeNetworkSessionService;
 };
 
@@ -68,6 +68,9 @@ const dispatchRuntimeClientMessage = (
         message.kind,
         message.sourceBufferId
       );
+      return;
+    case 'message.resolve':
+      dispatcher.irc.resolveMessage(message);
       return;
     case 'raw.send':
       dispatcher.irc.sendRaw(message.networkId, message.raw, message.sourceBufferId);

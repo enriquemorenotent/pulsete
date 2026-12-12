@@ -35,6 +35,7 @@ export type ChatPaneProps = {
   replySuggestion?: string | null;
   sendFile?: ReactNode;
   fileTransferStatus?: ReactNode;
+  outgoingMessages?: ReactNode;
   onDismissReplySuggestion?: () => void;
   onTakeReplySuggestion?: (displayed: string) => boolean;
   focusContextKey?: string | null;
@@ -200,6 +201,7 @@ export const ChatPane = memo(function ChatPane(props: ChatPaneProps) {
         onSetMessagePinned={props.onSetMessagePinned}
       />
       {props.fileTransferStatus}
+      {props.outgoingMessages}
       {props.workspace.composerMode !== 'hidden' ? (
         <ChatPaneComposer
           draft={props.draft}

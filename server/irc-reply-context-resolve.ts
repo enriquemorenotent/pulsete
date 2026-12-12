@@ -59,6 +59,10 @@ export const resolveReplyContext = (
   nick: string | null,
 ): ReplyResolution => {
   if (context.kind === 'message') {
+    if (command === 'FAIL' && context.pendingMessage && params[0]?.toUpperCase() === context.outboundCommand
+      && isSameIrcIdentifier(params[2] ?? '', context.target, context.rules?.caseMapping)) {
+      return { matched: true, done: true };
+    }
     const matchesBurstReplyNick = matchesMessageReplyNick(context, nick);
     const matchesMessageTarget = !!nick
       && (

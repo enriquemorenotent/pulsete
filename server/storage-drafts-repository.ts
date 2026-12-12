@@ -3,10 +3,15 @@ import {
   type BufferDraft,
 } from '../shared/protocol-preferences.js';
 import { badRequest } from './app-error.js';
+import { StorageOutgoingMessages } from './storage-outgoing-messages.js';
 import type { SqliteDb } from './storage-sqlite.js';
 
 export class StorageDraftsRepository {
-  constructor(private readonly db: SqliteDb) {}
+  readonly outgoing: StorageOutgoingMessages;
+
+  constructor(private readonly db: SqliteDb) {
+    this.outgoing = new StorageOutgoingMessages(db);
+  }
 
   list(): BufferDraft[] {
     return [...this.read().values()].sort((a, b) => a.updatedAt - b.updatedAt);
@@ -37,6 +42,12 @@ export class StorageDraftsRepository {
       (draft.recovered ??= []).push({ id, body });
       draft.updatedAt = Math.max(draft.updatedAt, updatedAt);
       drafts.set(bufferId, draft);
+    }
+    for (const { bufferId: id, networkId, message } of this.outgoing.list(bufferId)) {
+      const draft: BufferDraft = drafts.get(id) ?? { bufferId: id, networkId, updatedAt: message.createdAt, body: '' };
+      (draft.outgoing ??= []).push(message);
+      draft.updatedAt = Math.max(draft.updatedAt, message.createdAt);
+      drafts.set(id, draft);
     }
     return drafts;
   }

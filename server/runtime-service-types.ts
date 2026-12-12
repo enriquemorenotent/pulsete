@@ -192,7 +192,7 @@ export type RuntimeServices = {
   friends: RuntimeFriendMutations;
   mutedNicks: RuntimeMutedNickMutations;
   nickEmojis: RuntimeNickEmojiMutations;
-  irc: Pick<RuntimeIrcService, 'join' | 'part' | 'sendMessage' | 'sendRaw'>;
+  irc: Pick<RuntimeIrcService, 'join' | 'part' | 'sendMessage' | 'resolveMessage' | 'sendRaw'>;
   networks: RuntimeNetworkMutations;
   preferences: RuntimePreferenceMutations;
   drafts: RuntimeDraftMutations;

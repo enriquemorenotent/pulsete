@@ -3,6 +3,7 @@ import { memo, useMemo, type ReactNode } from 'react';
 import { ConnectionSidebar } from './ConnectionSidebar.js';
 import { DccSendButton, DccSendStatus, DccUnavailableButton } from './DccTransfers.js';
 import { ChatPane } from './ChatPane.js';
+import { OutgoingMessages } from './OutgoingMessages.js';
 import { CommandPaletteDialog } from './CommandPaletteDialog.js';
 import {
   selectChannels,
@@ -214,6 +215,15 @@ export const ChatPaneContainer = memo(function ChatPaneContainer({
       <ChatPane
         {...model}
         readMarkerRef={readMarkerRef}
+        outgoingMessages={workspace.selectedBuffer && (
+          <OutgoingMessages
+            buffer={workspace.selectedBuffer}
+            connected={gatewayStatus === 'connected'}
+            canRetry={!workspace.composerDisabled && workspace.selectedRuntime?.phase === 'connected'}
+            onResolve={actions.resolveOutgoing}
+            onEdit={composer.requestDraftEdit}
+          />
+        )}
         replySuggestion={suggestion}
         sendFile={canSendFile && directMessage && (routedConnection
           ? <DccUnavailableButton location={workspace.selectedNetwork?.nordVpnLocation} />

@@ -52,7 +52,7 @@ export const shouldFocusChatPaneComposerFromRequest = (
   nextRequestId: number,
 ) => previousRequestId !== nextRequestId;
 
-export type DraftNavigation = { count: number; position: number };
+export type DraftNavigation = { count: number; position: number; selectedId?: string };
 
 type ChatPaneComposerProps = {
   draft: string;
@@ -155,6 +155,9 @@ export function ChatPaneComposer(props: ChatPaneComposerProps) {
   };
 
   const navigation = props.draftNavigation;
+  useEffect(() => {
+    if (navigation?.selectedId) focusInputAtEnd(inputRef.current);
+  }, [navigation?.selectedId]);
   const switchDraft = (recall: () => void) => {
     completionSessionRef.current = null;
     props.onDismissReplySuggestion?.();
@@ -196,7 +199,7 @@ export function ChatPaneComposer(props: ChatPaneComposerProps) {
           ref={inputRef}
           value={props.draft}
           maxLength={maxDraftCharacters}
-          disabled={props.disabled}
+          disabled={props.disabled && !navigation?.selectedId}
           className={cn(
             'h-10 w-full min-w-0 border-[#2a2e34] bg-[#283140] px-3 hover:border-white/15 focus-visible:border-ring/60',
             prompt.variant === 'commands' && 'border-amber-300/15 bg-amber-400/[0.045]'
@@ -252,7 +255,7 @@ export function ChatPaneComposer(props: ChatPaneComposerProps) {
               switchDraft(props.onRecallNewerDraft);
               return;
             }
-            if (action === 'send') {
+            if (action === 'send' && !props.disabled) {
               void props.onSend();
             }
           }}

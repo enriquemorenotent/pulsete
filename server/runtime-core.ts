@@ -155,6 +155,8 @@ export const createRuntimeServices = (store: RuntimeStore, pickDccFile?: PickDcc
     connectionManager,
     conversations: store.conversations,
     networks: store.networks,
+    drafts: store.drafts,
+    publish,
   });
   const networkMutations = new NetworkLifecycleService({
     conversations: store.conversations,

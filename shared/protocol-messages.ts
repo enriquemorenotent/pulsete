@@ -68,6 +68,12 @@ export const clientMessageSchema = z.discriminatedUnion('type', [
     sourceBufferId: z.string().optional(),
   }),
   baseClientSchema.extend({
+    type: z.literal('message.resolve'),
+    bufferId: z.string().min(1),
+    id: z.string().uuid(),
+    action: z.enum(['retry', 'edit', 'dismiss']),
+  }),
+  baseClientSchema.extend({
     type: z.literal('raw.send'),
     networkId: z.string(),
     raw: z.string(),

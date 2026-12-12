@@ -1,5 +1,12 @@
 import type { IrcServerRules } from '../shared/irc-server-rules.js';
 import type { OutgoingAction } from './irc-outgoing-actions.js';
+import type { MessageInput } from './storage-types.js';
+
+export type SendReceipt = {
+  readonly id: string | undefined;
+  begin(): void;
+  settle(outcome: 'confirmed' | 'unknown' | 'failed'): void;
+};
 export type ChannelReplyOperation = 'join' | 'part' | 'topic-set' | 'topic-query' | 'topic-metadata' | 'names';
 
 type PendingReplyBase = {
@@ -24,6 +31,8 @@ export type PendingReplyContext =
       replyNick?: string | null;
       optimisticMessageId?: string;
       retryDraft?: string;
+      pendingMessage?: MessageInput;
+      receipt?: SendReceipt;
     })
   | (PendingReplyBase & { kind: 'who'; sourceTarget: string; target: string })
   | (PendingReplyBase & { kind: 'whois'; sourceTarget: string; nick: string })
@@ -45,6 +54,6 @@ export type PendingReplyContext =
 export const replyContextTtlMs = 15_000;
 export const commandReplyBurstIdleMs = 1_500;
 
-// Keep a bounded set of unknown messages until disconnect, for exact late replies.
+// Keep a bounded set until disconnect for late labels and exact self echoes.
 export const canRetainLateReply = (context: PendingReplyContext) =>
-  context.kind === 'message' && !!context.label && context.action?.state === 'unknown';
+  context.kind === 'message' && !!(context.label || context.pendingMessage) && context.action?.state === 'unknown';

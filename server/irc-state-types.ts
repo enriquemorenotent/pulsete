@@ -171,6 +171,7 @@ export type IrcChannelListState = {
 
 export type IrcReplyTracker = {
   readonly actions: OutgoingActions;
+  forgetUnconfirmed(id: string): void;
   pendingNick: string | null;
   pendingReplyContexts: readonly PendingReplyContext[];
   setPendingNick(value: string | null): void;

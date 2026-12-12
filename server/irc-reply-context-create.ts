@@ -9,7 +9,7 @@ export const createMessageReplyContext = (
   outboundCommand: 'PRIVMSG' | 'NOTICE' = 'PRIVMSG',
   commandLike = false,
   retryDraft?: string,
-): PendingReplyContext => {
+): Extract<PendingReplyContext, { kind: 'message' }> => {
   const expiresAt = Date.now() + replyContextTtlMs;
   const completion = commandLike ? 'burst' : 'single';
   return {

@@ -4,7 +4,7 @@ import { handleNickservAutoJoinMessage } from './irc-auth.js';
 import { isChatHistoryBatchMessage } from './irc-history.js';
 import { isServiceNick } from './irc-services.js';
 import { parseServerTimeTag, resolveTaggedMessageId, type IrcMessageTags } from './irc-message-tags.js';
-import { isChannelTarget, parsePrefixIdentity, stripCtcp } from './irc-parser.js';
+import { isChannelTarget, isSameIrcIdentifier, parsePrefixIdentity, stripCtcp } from './irc-parser.js';
 import { createMessage, isSelfNick } from './irc-handle-line-helpers.js';
 import type { IrcMessageEventContext } from './irc-contexts.js';
 import { resolveNetworkUserIdentity } from '../shared/user-identity.js';
@@ -21,7 +21,9 @@ export const handleTextMessage = (
   replyLabel: string | null,
 ) => {
   const historical = isChatHistoryBatchMessage(connection, tags.batch);
-  if (!historical && replyLabel && isSelfNick(connection, nick)) {
+  const ownMessage = !historical && isSameIrcIdentifier(nick, connection.lifecycle.currentNick,
+    connection.lifecycle.serverSupport.rules.caseMapping);
+  if (ownMessage && replyLabel && command !== 'PRIVMSG') {
     connection.consumeReplyContext(command, params, nick, params[0], replyLabel);
   }
   if (command === 'TAGMSG') {
@@ -96,8 +98,13 @@ export const handleTextMessage = (
     historical,
     ts: serverTime ?? undefined,
   });
-  if (!historical && !tags.msgid && serverTime !== null && connection.history.session?.consumeReplay(message)) return;
-  emitMessage(connection, message);
+  const echo = ownMessage && command === 'PRIVMSG'
+    ? connection.consumeReplyContext(command, params, nick, rawTarget, replyLabel)
+    : null;
+  const replay = !historical && !tags.msgid && serverTime !== null && connection.history.session?.consumeReplay(message);
+  if (!replay) emitMessage(connection, message);
+  if (echo?.kind === 'message' && echo.action?.state === 'confirmed') echo.receipt?.settle('confirmed');
+  if (replay) return;
   if (!historical && prefix && handleNickservAutoJoinMessage(connection, rawTarget, nick, payload)) {
     connection.history.session?.discover();
   }

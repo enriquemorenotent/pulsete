@@ -24,6 +24,7 @@ export type ComposerStoreApi = ComposerController & {
   getPrimaryDraft: ComposerController['getDraft'];
   setPrimaryDraft: (bufferId: string, body: string) => void;
   setRecoveredDraft: (bufferId: string, body: string, id: string) => void;
+  requestDraftEdit: (bufferId: string, id: string) => void;
   getRecoveries: ComposerRecoveries['get'];
   applyServerDrafts: (drafts: readonly BufferDraft[]) => void;
 };
@@ -53,6 +54,7 @@ export const createComposerStore = (
   const listeners = new Set<Listener>();
   const draftListeners = new Set<DraftListener>();
   const recoveries = new ComposerRecoveries();
+  const requestedEdits = new Map<string, string>();
   let serverDraftBufferIds = new Set<string>();
   const dirtyDrafts = new Map<string, string>();
 
@@ -91,6 +93,7 @@ export const createComposerStore = (
     getDraft,
     setPrimaryDraft,
     setRecoveredDraft,
+    requestDraftEdit: (bufferId, id) => requestedEdits.set(bufferId, id),
     getPrimaryDraft: key => key && inHistory(key) ? state[key].history.draftBeforeNavigation : readComposerDraft(state, key),
     getRecoveries: key => inHistory(key) ? undefined : recoveries.get(key),
     recoverRejectedDraft: (bufferId, body) => {
@@ -102,7 +105,17 @@ export const createComposerStore = (
       return 'restored';
     },
     applyServerDrafts: (drafts) => {
-      const recoveriesChanged = recoveries.apply(drafts);
+      let recoveriesChanged = recoveries.apply(drafts);
+      // Only select the new draft in the window that asked to edit it, and
+      // only once the server has durably moved it out of the outbox.
+      const selectedEdits = new Set<string>();
+      for (const [bufferId, id] of requestedEdits) {
+        if (recoveries.select(bufferId, id)) {
+          selectedEdits.add(bufferId);
+          recoveriesChanged = true;
+        } else if (drafts.some(d => d.bufferId === bufferId && d.outgoing?.some(item => item.id === id))) continue;
+        requestedEdits.delete(bufferId);
+      }
       const incoming = new Map(drafts.map((draft) => [draft.bufferId, draft.body]));
       const nextServerDraftBufferIds = new Set(incoming.keys());
       update((current) => {
@@ -111,6 +124,13 @@ export const createComposerStore = (
           const body = incoming.get(bufferId) ?? '';
           const dirty = dirtyDrafts.get(bufferId);
           if (dirty === body) dirtyDrafts.delete(bufferId);
+          const context = next[bufferId];
+          if (selectedEdits.has(bufferId) && context?.history.index != null) {
+            next = { ...next, [bufferId]: {
+              draft: context.history.draftBeforeNavigation,
+              history: { ...context.history, index: null, draftBeforeNavigation: '' },
+            } };
+          }
           next = syncPrimaryDraft(next, bufferId, dirty ?? body);
         }
         return next;
@@ -121,6 +141,7 @@ export const createComposerStore = (
     hasDraft: key => Boolean(getDraft(key).trim() || recoveries.get(key)),
     pruneContexts: (contextKeys) => {
       const active = new Set(contextKeys);
+      for (const id of requestedEdits.keys()) if (!active.has(id)) requestedEdits.delete(id);
       const recoveriesChanged = recoveries.prune(active);
       for (const id of dirtyDrafts.keys()) {
         if (!active.has(id)) dirtyDrafts.delete(id);

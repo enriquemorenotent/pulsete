@@ -13,7 +13,8 @@ export type SidebarConnectionView = {
   network: NetworkProfile;
   runtime: NetworkRuntimeState | null;
   serverBuffer: BufferState | null;
-  childBuffers: Array<{ buffer: BufferState; selected: boolean }>;
+  serverSendUnconfirmed?: boolean;
+  childBuffers: Array<{ buffer: BufferState; selected: boolean; sendUnconfirmed?: boolean }>;
   pendingChannels: Array<{ pendingChannel: PendingChannelState; selected: boolean }>;
   childBuffersDimmed: boolean;
   selectedServer: boolean;
@@ -33,6 +34,7 @@ type ConnectionSidebarViewInput = {
   conversation: Pick<ConversationIndex, 'listBuffersForNetwork' | 'listPendingChannelsForNetwork'>;
   networkStates: Record<string, NetworkRuntimeState>;
   selection: SelectedBuffer | null;
+  unconfirmed?: ReadonlySet<string>;
 };
 
 export const buildConnectionSidebarView = (
@@ -56,11 +58,13 @@ export const buildConnectionSidebarView = (
       network,
       runtime,
       serverBuffer,
+      ...(serverBuffer && input.unconfirmed?.has(serverBuffer.id) ? { serverSendUnconfirmed: true } : {}),
       childBuffers: networkBuffers
         .filter((buffer) => buffer.kind !== 'server')
         .sort(compareBuffers)
         .map((buffer) => ({
           buffer,
+          ...(input.unconfirmed?.has(buffer.id) ? { sendUnconfirmed: true } : {}),
           selected: input.selection?.kind === 'buffer' && input.selection.bufferId === buffer.id,
         })),
       pendingChannels,

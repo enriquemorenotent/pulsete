@@ -4,8 +4,8 @@ export type OutgoingActionState = 'waiting' | 'confirmed' | 'failed' | 'cancelle
 export class OutgoingActions {
   private readonly pending = new Set<OutgoingAction>();
 
-  start(deadline: number, onDeadline?: () => void): OutgoingAction {
-    const action = new OutgoingAction(deadline, () => this.pending.delete(action), onDeadline);
+  start(deadline: number, onDeadline?: () => void, onUnknown?: () => void): OutgoingAction {
+    const action = new OutgoingAction(deadline, () => this.pending.delete(action), onDeadline, onUnknown);
     this.pending.add(action);
     return action;
   }
@@ -27,6 +27,7 @@ export class OutgoingAction {
     public deadline: number,
     private readonly release: () => void,
     private readonly onDeadline?: () => void,
+    private readonly onUnknown?: () => void,
   ) { this.schedule(); }
 
   refresh(deadline: number) {
@@ -42,6 +43,7 @@ export class OutgoingAction {
     clearTimeout(this.timer);
     this.timer = undefined;
     this.release();
+    if (state === 'unknown') this.onUnknown?.();
   }
 
   expire(now = Date.now()) {

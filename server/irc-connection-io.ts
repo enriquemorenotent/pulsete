@@ -14,6 +14,7 @@ import { parseRawIrcClientCommand } from '../shared/irc-client-command.js';
 export const sendRaw = (
   connection: IrcRawIoContext, raw: string, statusTarget?: string,
   onFailure = (message: string) => emitStatus(connection, message, 'error', statusTarget),
+  beforeWrite?: () => void,
 ) => {
   const lifecycle = connection.lifecycle;
   if (!lifecycle.socket) {
@@ -22,6 +23,12 @@ export const sendRaw = (
   }
   if (Buffer.byteLength(raw, 'utf8') > maxIrcCommandBytes) {
     onFailure(`IRC command exceeds the ${maxIrcCommandBytes}-byte limit`);
+    return false;
+  }
+  try {
+    beforeWrite?.();
+  } catch {
+    onFailure('Could not save your message. Nothing was sent');
     return false;
   }
   try {
@@ -155,7 +162,9 @@ export const sendTrackedRaw = (
   }
   const labeledReplyContext = replyContext ? attachReplyLabel(connection, raw, replyContext) : null;
   const outgoingRaw = labeledReplyContext?.raw ?? raw;
-  if (!sendRaw(connection, outgoingRaw, sourceTarget, onFailure)) {
+  const receipt = replyContext?.kind === 'message' ? replyContext.receipt : undefined;
+  if (!sendRaw(connection, outgoingRaw, sourceTarget, onFailure, receipt?.begin)) {
+    receipt?.settle('failed');
     return false;
   }
   if (labeledReplyContext?.context) {

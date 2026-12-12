@@ -20,6 +20,13 @@ export class ComposerRecoveries {
     return state?.entries.find(entry => entry.id === state.selectedId);
   }
 
+  select(bufferId: string, id: string) {
+    const state = this.get(bufferId);
+    if (!state?.entries.some(entry => entry.id === id)) return false;
+    this.states.set(bufferId, { ...state, selectedId: id });
+    return true;
+  }
+
   step(bufferId: string | null, direction: 'older' | 'newer') {
     if (!bufferId) return false;
     const state = this.get(bufferId);

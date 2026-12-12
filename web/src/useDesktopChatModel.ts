@@ -134,6 +134,7 @@ export function useDesktopChatModel({
       draft,
       draftNavigation: recoveries ? {
         count: recoveries.entries.length,
+        selectedId: recoveries.selectedId,
         position: recoveries.selectedId
           ? recoveries.entries.length - recoveries.entries.findIndex(entry => entry.id === recoveries.selectedId)
           : 0,

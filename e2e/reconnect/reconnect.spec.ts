@@ -114,3 +114,83 @@ test('Stop cancels a connection that is still waiting for the server to log in',
     await new Promise<void>(resolve => server.server.close(() => resolve()));
   }
 });
+
+test('sending survives a drop and a reload, then retries once without clearing a newer draft', async ({ app, page }) => {
+  const server = await historyIrcServer(() => {}, { support: false, capabilities: ['echo-message'] });
+  const sent = () => server.received.filter(line => line.startsWith('PRIVMSG '));
+  const composer = page.getByRole('textbox', { name: 'Message', exact: true });
+  const panel = page.getByRole('region', { name: 'Outgoing messages' });
+  const retryMessage = panel.getByRole('button', { name: 'Retry', exact: true });
+  try {
+    const { retry } = await startChat(app, page, server);
+    await composer.fill('Are we still meeting?');
+    await expect.poll(() => app.storage.drafts.get('help')?.body).toBe('Are we still meeting?');
+    await composer.press('Enter');
+    await expect(panel.getByText('Sending', { exact: true })).toBeVisible();
+    await expect(retryMessage).toHaveCount(0);
+    await expect.poll(sent).toEqual(['PRIVMSG #help :Are we still meeting?']);
+    await composer.fill('Newer draft');
+    server.drop();
+    await expect(panel.getByText('Send unconfirmed')).toBeVisible();
+    const channel = page.getByRole('button', { name: /^Open #help/ });
+    await expect(channel).toHaveAccessibleDescription('Send unconfirmed');
+    await expect(retryMessage).toBeDisabled();
+    await retry.click();
+    await expect(retryMessage).toBeEnabled();
+    await expect.poll(() => app.storage.drafts.get('help')?.body).toBe('Newer draft');
+    await page.reload();
+    await expect(channel).toHaveAccessibleDescription('Send unconfirmed');
+    await channel.click();
+    await expect(panel.getByText('Are we still meeting?', { exact: true })).toBeVisible();
+    await expect(composer).toHaveValue('Newer draft');
+    expect(sent()).toHaveLength(1);
+    await retryMessage.click();
+    await expect(panel.getByText('Sending', { exact: true })).toBeVisible();
+    await expect.poll(sent).toHaveLength(2);
+    expect(sent()[1]).toBe(sent()[0]);
+    server.send(':tester!u@host PRIVMSG #help :Are we still meeting?');
+    await expect(panel).toHaveCount(0);
+    await expect(channel).not.toHaveAccessibleDescription('Send unconfirmed');
+    await expect(page.getByText('Are we still meeting?', { exact: true })).toHaveCount(1);
+    await expect(composer).toHaveValue('Newer draft');
+    expect(sent()).toHaveLength(2);
+  } finally { await server.close(); }
+});
+
+test('edit is available offline and saves a separate draft until the user sends it', async ({ app, page }) => {
+  const server = await historyIrcServer(() => {}, { support: false, capabilities: ['echo-message'] });
+  const sent = () => server.received.filter(line => line.startsWith('PRIVMSG '));
+  const composer = page.getByRole('textbox', { name: 'Message', exact: true });
+  const panel = page.getByRole('region', { name: 'Outgoing messages' });
+  try {
+    const { stop } = await startChat(app, page, server);
+    await composer.fill('/me waves');
+    await composer.press('Enter');
+    await expect.poll(sent).toHaveLength(1);
+    await composer.fill('Another idea');
+    server.drop();
+    await stop.click();
+    await panel.getByRole('button', { name: 'Edit', exact: true }).click();
+    await expect(panel).toHaveCount(0);
+    await expect(composer).toHaveValue('/me waves');
+    await expect(composer).toBeFocused();
+    await composer.fill('/me waves again');
+    await composer.press('Enter');
+    await expect(page.getByRole('button', { name: 'Send', exact: true })).toBeDisabled();
+    await expect.poll(() => app.storage.drafts.get('help')?.recovered?.[0]?.body).toBe('/me waves again');
+    await page.getByRole('button', { name: /Back to main draft/ }).click();
+    await expect(composer).toHaveValue('Another idea');
+    await page.getByRole('button', { name: 'Reconnect', exact: true }).first().click();
+    await expect(page.getByRole('button', { name: 'Send', exact: true })).toBeEnabled();
+    await page.getByRole('button', { name: /View recovered draft/ }).click();
+    await expect(composer).toHaveValue('/me waves again');
+    expect(sent()).toHaveLength(1);
+    await composer.press('Enter');
+    await expect.poll(sent).toHaveLength(2);
+    expect(sent()[1]).toBe('PRIVMSG #help :\u0001ACTION waves again\u0001');
+    server.send(':tester!u@host PRIVMSG #help :\u0001ACTION waves again\u0001');
+    await expect(panel).toHaveCount(0);
+    await expect(composer).toHaveValue('Another idea');
+    await expect.poll(() => app.storage.drafts.get('help')?.recovered).toBeUndefined();
+  } finally { await server.close(); }
+});

@@ -99,18 +99,26 @@ const buildSelectedMessages = memoizeLast(
   ) => selectConversationMessages(messages, selectedBuffer),
 );
 
+const unconfirmedBuffers = memoizeLast((drafts: State['domain']['drafts']) => {
+  const ids = drafts.filter(draft => draft.outgoing?.some(item => item.state === 'unconfirmed'))
+    .map(draft => draft.bufferId);
+  return ids.length ? new Set(ids) : undefined;
+});
+
 const buildSidebarConnections = memoizeLast(
   (
     workspaceNetworks: State['domain']['networks'],
     conversation: ReturnType<typeof selectConversation>,
     networkStates: State['domain']['networkStates'],
     selection: ReturnType<typeof selectWorkspace>['selection'],
+    unconfirmed: ReadonlySet<string> | undefined,
   ) =>
     buildConnectionSidebarView({
       networks: workspaceNetworks,
       conversation,
       networkStates,
       selection,
+      unconfirmed,
     }),
 );
 
@@ -202,6 +210,7 @@ export const selectSidebarConnections = (state: State) =>
     selectConversation(state),
     state.domain.networkStates,
     selectWorkspace(state).selection,
+    unconfirmedBuffers(state.domain.drafts),
   );
 
 export const selectSelectedBufferId = (state: State) =>

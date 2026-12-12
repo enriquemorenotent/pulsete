@@ -5,7 +5,9 @@ export const stamp = (seconds: number) => new Date(Date.UTC(2026, 0, 3) + second
 
 type Responder = (request: string, send: (...lines: string[]) => void, session: number) => void;
 
-export const historyIrcServer = async (respond: Responder, options: { limit?: number; support?: boolean } = {}) => {
+export const historyIrcServer = async (respond: Responder, options: {
+  limit?: number; support?: boolean; capabilities?: string[];
+} = {}) => {
   let session = 0;
   let latest: net.Socket | undefined;
   const sockets = new Set<net.Socket>();
@@ -30,7 +32,7 @@ export const historyIrcServer = async (respond: Responder, options: { limit?: nu
         received.push(line);
         if (line === 'CAP LS 302') {
           const history = options.support === false ? '' : 'batch draft/chathistory ';
-          send(':irc.example CAP * LS :' + history + 'message-tags server-time');
+          send(':irc.example CAP * LS :' + history + ['message-tags', 'server-time', ...options.capabilities ?? []].join(' '));
         } else if (line.startsWith('CAP REQ :')) {
           send(':irc.example CAP * ACK :' + line.slice(9));
         } else if (line === 'CAP END') ready = true;

@@ -49,12 +49,33 @@ The workspace should preserve user context across socket failures and app
 restarts.
 
 - A network being offline must not hide its logs.
-- Offline channel and query buffers remain selectable in read-only mode.
+- Offline channels and private chats keep their history visible. Users can edit
+  recovered drafts while offline and send them once connected.
 - Connecting networks remain visible while the socket handshake is in progress.
 - Live IRC state can enrich the UI, but stored workspace state is the baseline.
 
 This distinction matters: network visibility is a workspace decision; socket
 phase is runtime state.
+
+## Outgoing messages
+
+On networks with `echo-message` or `labeled-response`, Pulsete saves a chat
+message locally before writing it to the connection. **Sending** appears above
+the composer while Pulsete waits for the server. A matching live echo or
+labeled acknowledgment adds one message to history. This confirms server
+acceptance only. It cannot tell you whether another person read the message.
+
+After a timeout, disconnect or restart, **Send unconfirmed** keeps the original
+text in the conversation where you typed it. A warning in the sidebar helps you
+find it again. The server might already have accepted the message. Pulsete
+never resends it automatically.
+
+- **Retry** sends the original text again to the original target.
+- **Edit** opens a separate recovered draft. A newer draft stays intact.
+- **Dismiss** removes the local reminder without sending anything.
+
+Networks that offer neither capability keep the existing local transcript and
+error handling. Raw IRC commands and service commands stay out of this flow.
 
 ## History
 

@@ -1,5 +1,5 @@
 import { useEffect, useRef, type ComponentType } from 'react';
-import { X } from 'lucide-react';
+import { CircleAlert, X } from 'lucide-react';
 import { ContextMenu } from 'radix-ui';
 import type { BufferState, PresenceStatus } from '../../shared/protocol-chat.js';
 import { cn } from '@/lib/utils.js';
@@ -19,6 +19,7 @@ type ConnectionSidebarBufferRowProps = {
 	buffer: BufferState;
 	dimmed: boolean;
 	selected: boolean;
+	sendUnconfirmed?: boolean;
 	icon: ComponentType<{ className?: string }>;
 	presence: BufferPresenceDisplay | null;
 	userAvatarsVisible?: boolean;
@@ -66,6 +67,8 @@ export function ConnectionSidebarBufferRow(
 						type="button"
 						className="flex min-h-9 min-w-0 flex-1 items-center gap-3 rounded-lg py-1 pl-2.5 pr-1.5 text-left outline-none focus-visible:ring-1 focus-visible:ring-primary/55"
 						onClick={props.onSelect}
+						aria-description={props.sendUnconfirmed ? 'Send unconfirmed' : undefined}
+						title={props.sendUnconfirmed ? 'Send unconfirmed' : undefined}
 						aria-label={resolveBufferAriaLabel(
 							props.buffer.target,
 							props.presence,
@@ -131,6 +134,7 @@ export function ConnectionSidebarBufferRow(
 								</span>
 							) : null}
 						</span>
+						{props.sendUnconfirmed && <CircleAlert aria-hidden className="size-3.5 shrink-0 text-amber-300" />}
 					</button>
 				</ContextMenu.Trigger>
 				<ContextMenu.Portal>

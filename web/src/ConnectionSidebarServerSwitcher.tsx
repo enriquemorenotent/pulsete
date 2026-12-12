@@ -3,7 +3,7 @@ import { ConnectionRouteBadge, connectionRouteLabel } from './ConnectionRouteBad
 import { useEffect, useMemo, useRef } from 'react';
 import { ConnectionSidebarServerIcon } from './ConnectionSidebarServerIcon.js';
 import { resolveNetworkServerImage } from './network-server-image.js';
-import { Plug, Unplug, X } from 'lucide-react';
+import { CircleAlert, Plug, Unplug, X } from 'lucide-react';
 import { ScrollArea } from '@/components/ui/scroll-area.js';
 import { cn } from '@/lib/utils.js';
 import { resolveBufferActivityState } from './transcript/unread-state.js';
@@ -125,9 +125,12 @@ function ServerSwitcherHeader(props: {
         onClick={() => props.onSelectNetwork(props.connection.network)}
         aria-label={`Open ${props.connection.labelParts.name}`}
         aria-description={`${control.status} as ${props.connection.labelParts.nick}`}
-        title="Open server"
+        title={props.connection.serverSendUnconfirmed ? 'Send unconfirmed' : 'Open server'}
       >
-        <span className="block truncate text-[13px] font-semibold text-foreground/90">{props.connection.labelParts.name}</span>
+        <span className="block truncate text-[13px] font-semibold text-foreground/90">
+          {props.connection.labelParts.name}
+          {props.connection.serverSendUnconfirmed && <CircleAlert aria-hidden className="ml-2 inline size-3.5 text-amber-300" />}
+        </span>
       </button>
       <div className="flex shrink-0 items-center gap-0.5">
         <button
@@ -162,6 +165,8 @@ function ServerSwitcherButton(props: {
     if (props.active) buttonRef.current?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
   }, [props.active]);
   const activity = resolveConnectionActivity(props.connection);
+  const unconfirmed = !props.active && (props.connection.serverSendUnconfirmed
+    || props.connection.childBuffers.some(child => child.sendUnconfirmed));
   const { name } = props.connection.labelParts;
   const initials = [...name].slice(0, 2).join('').toUpperCase();
   const phase = props.connection.runtime?.phase ?? 'offline';
@@ -178,8 +183,9 @@ function ServerSwitcherButton(props: {
         )}
         onClick={props.onSelect}
         aria-label={`Open ${name}${activity.hasUnread ? ' (unread)' : ''}`}
-        aria-description={[control.status, connectionRouteLabel(props.connection.network, phase, props.connection.runtime?.vpnServer)].filter(Boolean).join(' · ')}
-        title={`${name} · ${control.status}`}
+        aria-description={[control.status, unconfirmed && 'Send unconfirmed',
+          connectionRouteLabel(props.connection.network, phase, props.connection.runtime?.vpnServer)].filter(Boolean).join(' · ')}
+        title={`${name} · ${control.status}${unconfirmed ? ' · Send unconfirmed' : ''}`}
         aria-pressed={props.active}
       >
         <span aria-hidden className={cn(
@@ -190,6 +196,7 @@ function ServerSwitcherButton(props: {
           <span className={cn('absolute bottom-1 right-1 size-1.5 rounded-full ring-2 ring-background', phase === 'connected' ? 'bg-emerald-300' : control.kind === 'cancel' ? 'bg-amber-300' : 'bg-slate-500')} />
         </span>
         <span className="min-w-0 flex-1 truncate text-left text-[13px] font-semibold text-foreground">{name}</span>
+        {unconfirmed && <CircleAlert aria-hidden className="mr-1.5 size-3.5 shrink-0 text-amber-300" />}
         {activity.hasUnread ? <span className="size-2 shrink-0 rounded-full bg-primary last:mr-2.5" aria-hidden /> : null}
         <ConnectionRouteBadge network={props.connection.network} phase={phase} vpnServer={props.connection.runtime?.vpnServer} embedded />
       </button>

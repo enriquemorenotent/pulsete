@@ -38,6 +38,14 @@ export class ReplyTracker {
     this.clearPendingNick();
   }
 
+  // An old timeout must not absorb the echo of a manual retry with the
+  // same body, or restore a draft after it was edited or dismissed.
+  forgetUnconfirmed(id: string) {
+    const context = this.contexts.find(entry => entry.kind === 'message'
+      && entry.action?.state === 'unknown' && entry.receipt?.id === id);
+    if (context) this.remove(context);
+  }
+
   prune() {
     const now = Date.now();
     this.actions.expire(now);
@@ -60,14 +68,13 @@ export class ReplyTracker {
     context.rules = this.getRules();
     this.prune();
     context.action = this.actions.start(context.expiresAt, () => {
-      if (context.kind === 'message' && context.label) {
-        // Only exact labels can safely resolve a late reply after a timeout.
+      if (canRetainLateReply(context)) {
         const retained = this.contexts.filter(entry => entry.action?.state === 'unknown');
         for (const entry of retained.slice(0, Math.max(0, retained.length - 256))) this.remove(entry);
       } else {
         this.remove(context);
       }
-    });
+    }, context.kind === 'message' && context.receipt ? () => context.receipt?.settle('unknown') : undefined);
     this.contexts.push(context);
     if (context.kind === 'nick') {
       this.pendingNickValue = context.requestedNick;
