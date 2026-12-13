@@ -5,6 +5,7 @@ import { selectedConversationMessageLimit } from './conversation-message-retenti
 
 type Options = {
   bufferId: string;
+  onSessionEnd?: () => void;
   subscribeActions?: AppStoreApi['subscribeActions'];
   kind: 'pins' | 'window' | 'page';
 };
@@ -12,7 +13,7 @@ type Options = {
 // The websocket can overtake an HTTP history read. Capture changes only
 // during the read, including arrivals hidden while viewing an older window.
 export async function readHistoryResponse<T extends { messages: ChatMessage[]; hasNewer?: boolean }>(
-  { bufferId, subscribeActions, kind }: Options,
+  { bufferId, onSessionEnd, subscribeActions, kind }: Options,
   load: () => Promise<T>,
 ): Promise<T> {
   const removed = new Set<string>();
@@ -21,6 +22,7 @@ export async function readHistoryResponse<T extends { messages: ChatMessage[]; h
   const unsubscribe = subscribeActions?.(({ action, previousState, state }) => {
     if (previousState.transient.historySession !== state.transient.historySession) {
       unsubscribe?.();
+      onSessionEnd?.();
       return;
     }
     if (action.type === 'remove-messages' && action.bufferId === bufferId) {

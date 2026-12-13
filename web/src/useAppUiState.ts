@@ -1,6 +1,6 @@
 import { useCallback, useRef, useState } from 'react';
 import type { SocketHandle } from './client.js';
-import type { InboxItem } from '../../shared/protocol-inbox.js';
+import type { MessageJump, MessageTarget } from './useMessageJump.js';
 
 export type AppTransientUiState = {
   closeCommandPalette: () => void;
@@ -11,8 +11,8 @@ export type AppTransientUiState = {
   inboxOpen: boolean;
   setInboxOpen: (open: boolean) => void;
   logInspectorOpen: boolean;
-  logInspectorTarget?: InboxItem;
-  openLogInspectorAt: (item: InboxItem) => void;
+  logInspectorTarget?: MessageTarget;
+  openLogInspectorAt: (item: MessageTarget) => void;
   openCommandPalette: () => void;
   openLogInspector: () => void;
   openPreferences: () => void;
@@ -21,6 +21,7 @@ export type AppTransientUiState = {
 };
 
 export type AppUiState = AppTransientUiState & {
+  messageJump: MessageJump;
   hideOfflineFriends: boolean;
   toggleHideOfflineFriends: () => void;
 };
@@ -35,7 +36,7 @@ export const parseHideOfflineFriendsPreference = (
 export function useAppUiState(): AppTransientUiState {
   const [commandPaletteOpen, setCommandPaletteOpen] = useState(false);
   const [inboxOpen, setInboxOpen] = useState(false);
-  const [logInspector, setLogInspector] = useState<{ target?: InboxItem } | null>(null);
+  const [logInspector, setLogInspector] = useState<{ target?: MessageTarget } | null>(null);
   const [preferencesOpen, setPreferencesOpen] = useState(false);
   const socketRef = useRef<SocketHandle | null>(null);
   const didAutoOpenManagerRef = useRef(false);
@@ -45,7 +46,7 @@ export function useAppUiState(): AppTransientUiState {
   const closePreferences = useCallback(() => setPreferencesOpen(false), []);
   const openCommandPalette = useCallback(() => setCommandPaletteOpen(true), []);
   const openLogInspector = useCallback(() => setLogInspector({}), []);
-  const openLogInspectorAt = useCallback((target: InboxItem) => setLogInspector({ target }), []);
+  const openLogInspectorAt = useCallback((target: MessageTarget) => setLogInspector({ target }), []);
   const openPreferences = useCallback(() => setPreferencesOpen(true), []);
 
   return {

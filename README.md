@@ -10,7 +10,7 @@
   <a href="https://github.com/enriquemorenotent/pulsete/releases/latest">
     <img alt="Latest release" src="https://img.shields.io/github/v/release/enriquemorenotent/pulsete?style=flat-square">
   </a>
-  <a href="https://github.com/enriquemorenotent/pulsete/releases/download/v0.1.68/pulsete_0.1.68_amd64.deb">
+  <a href="https://github.com/enriquemorenotent/pulsete/releases/download/v0.1.69/pulsete_0.1.69_amd64.deb">
     <img alt="Ubuntu deb package" src="https://img.shields.io/badge/Ubuntu%2024.04-.deb-E95420?style=flat-square&logo=ubuntu&logoColor=white">
   </a>
   <a href="./LICENSE">
@@ -42,6 +42,7 @@ packaging are planned, but not part of the current release flow yet.
 | Durable workspace | Saved networks, buffers, watchlist entries, muted nicks, and history survive restarts. |
 | Local-first history | Transcripts are stored in SQLite and remain readable without an IRC connection. |
 | Unified inbox | See unread private messages, mentions and keyword matches across all networks. Keep pinned messages in **Saved**. |
+| Desktop notifications | Each chat groups new messages in one alert. Click it to jump to the message in the preview without clearing earlier unread messages. |
 | Resume on startup | Turn on **Resume where I left off** in **Preferences → General** to reopen your last chat and reconnect active networks. |
 | Automatic reconnect | Pulsete keeps trying after a connection drops. Use **Retry now** to skip the countdown or **Stop** to stay offline. |
 | Unconfirmed messages | On networks that confirm sends, Pulsete keeps unconfirmed text after a disconnect or restart. Edit it, retry it, or dismiss it without sending. |
@@ -58,8 +59,8 @@ Download the latest package from [GitHub Releases][latest-release], or install
 the current amd64 package directly:
 
 ```sh
-curl -fLO https://github.com/enriquemorenotent/pulsete/releases/download/v0.1.68/pulsete_0.1.68_amd64.deb
-sudo apt install ./pulsete_0.1.68_amd64.deb
+curl -fLO https://github.com/enriquemorenotent/pulsete/releases/download/v0.1.69/pulsete_0.1.69_amd64.deb
+sudo apt install ./pulsete_0.1.69_amd64.deb
 ```
 
 Installing the `.deb` also installs the Pulsete APT source and signing key.

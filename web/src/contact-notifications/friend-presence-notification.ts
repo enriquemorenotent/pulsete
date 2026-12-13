@@ -4,6 +4,7 @@ import { shouldShowSystemNotification } from './browser.js';
 import {
   clearContactSystemNotificationHandlers,
   closeContactSystemNotification,
+  focusNotificationWindow,
   resolveNotificationConstructor,
   type ContactSystemNotificationConstructor,
   type ContactSystemNotificationHandle,
@@ -98,11 +99,8 @@ export const createWatchlistPresenceSystemNotification = (
     input.onRelease?.(notification);
   };
   notification.onclick = () => {
-    input.focusWindow?.();
-    if (!input.focusWindow && typeof window !== 'undefined') {
-      window.focus();
-    }
     try {
+      (input.focusWindow ?? focusNotificationWindow)();
       void input.onSelectFriend(input.friend);
     } finally {
       cleanup();

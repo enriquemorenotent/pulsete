@@ -1,9 +1,38 @@
 import assert from 'node:assert/strict';
+import { EventEmitter } from 'node:events';
 import test from 'node:test';
+import type { BrowserWindow, Session } from 'electron';
+import { focusNotificationWindowChannel } from '../shared/desktop-notifications.js';
 import {
+  configureNotificationPermissions,
   hasSameOrigin,
   isTrustedNotificationPermission,
 } from '../desktop/notification-permissions.js';
+
+test('only the main app frame can bring a minimized notification target forward', () => {
+  const origin = 'http://127.0.0.1:18487';
+  const ipc = new EventEmitter();
+  const mainFrame = { url: origin };
+  const calls: string[] = [];
+  const window = {
+    webContents: { ipc, mainFrame },
+    isMinimized: () => true,
+    isVisible: () => false,
+    restore: () => calls.push('restore'),
+    show: () => calls.push('show'),
+    focus: () => calls.push('focus'),
+  } as unknown as BrowserWindow;
+  const session = { setPermissionCheckHandler() {}, setPermissionRequestHandler() {} } as unknown as Session;
+  configureNotificationPermissions(session, window, origin);
+  ipc.emit(focusNotificationWindowChannel, { senderFrame: null });
+  ipc.emit(focusNotificationWindowChannel, { senderFrame: { url: origin } });
+  mainFrame.url = 'http://127.0.0.1:9999';
+  ipc.emit(focusNotificationWindowChannel, { senderFrame: mainFrame });
+  assert.deepEqual(calls, []);
+  mainFrame.url = origin + '/';
+  ipc.emit(focusNotificationWindowChannel, { senderFrame: mainFrame });
+  assert.deepEqual(calls, ['restore', 'show', 'focus']);
+});
 
 test('desktop grants notifications only to the main Pulsete origin', () => {
   const trustedOrigin = 'http://127.0.0.1:18487';

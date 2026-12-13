@@ -2,6 +2,16 @@ import type { BufferState, ChatMessage } from '../../../shared/protocol-chat.js'
 import { getVisibleIrcText } from '../../../shared/irc-format.js';
 import type { NotificationOwner } from './notification-owner.js';
 
+declare global {
+  interface Window { focusPulseteWindow?: () => void }
+}
+
+export const focusNotificationWindow = () => {
+  if (typeof window === 'undefined') return;
+  if (window.focusPulseteWindow) window.focusPulseteWindow();
+  else window.focus();
+};
+
 export type ContactSystemNotificationHandle = {
   close: () => void;
   onclick: ((event: Event) => void) | null;
@@ -22,6 +32,8 @@ type ContactSystemNotificationInput = {
   focusWindow?: () => void;
   iconsEnabled?: boolean;
   latestMessage?: NotificationMessage | null;
+  messageCount?: number;
+  silent?: boolean;
   networkName: string;
   notificationConstructor?: ContactSystemNotificationConstructor;
   onRelease?: (notification: ContactSystemNotificationHandle) => void;
@@ -29,6 +41,7 @@ type ContactSystemNotificationInput = {
 };
 
 type ContactSystemNotificationDispatchInput = {
+  arrivalCount?: number;
   avatarIconUrl?: string | null;
   buffer: BufferState;
   iconsEnabled?: boolean;
@@ -68,13 +81,16 @@ export const createContactSystemNotification = (
   const icon = input.iconsEnabled === false
     ? null
     : input.avatarIconUrl ?? null;
-  const notification = new NotificationClass(input.buffer.target, {
+  const count = input.messageCount ?? 1;
+  const title = count > 1 ? `${input.buffer.target} · ${count} messages` : input.buffer.target;
+  const notification = new NotificationClass(title, {
     body: resolveContactSystemNotificationBody(
       input.buffer,
       input.networkName,
       input.latestMessage,
     ),
     ...(icon ? { icon } : {}),
+    ...(input.silent ? { silent: true } : {}),
     tag: resolveContactSystemNotificationTag(input.buffer),
   });
   let released = false;
@@ -87,12 +103,9 @@ export const createContactSystemNotification = (
     input.onRelease?.(notification);
   };
   notification.onclick = () => {
-    input.focusWindow?.();
-    if (!input.focusWindow && typeof window !== 'undefined') {
-      window.focus();
-    }
     try {
       input.onSelectBuffer(input.buffer);
+      (input.focusWindow ?? focusNotificationWindow)();
     } finally {
       cleanup();
       notification.close();
@@ -108,11 +121,15 @@ export const showContactSystemNotification = (
   try {
     const networkName =
       input.networkNamesById.get(input.buffer.networkId) ?? input.buffer.networkId;
+    const previousCount = input.notificationOwner.count(input.buffer.id);
+    const messageCount = previousCount + (input.arrivalCount ?? 1);
     const notification = createContactSystemNotification({
       avatarIconUrl: input.avatarIconUrl,
       buffer: input.buffer,
       iconsEnabled: input.iconsEnabled,
       latestMessage: input.latestMessage,
+      messageCount,
+      silent: previousCount > 0,
       networkName,
       notificationConstructor: input.notificationConstructor,
       onRelease: (releasedNotification) => {
@@ -121,7 +138,7 @@ export const showContactSystemNotification = (
       onSelectBuffer: input.onSelectBuffer,
     });
     if (notification) {
-      input.notificationOwner.track(input.buffer.id, notification);
+      input.notificationOwner.track(input.buffer.id, notification, messageCount);
     }
   } catch {
     // Browser notification delivery can still fail despite granted permission.

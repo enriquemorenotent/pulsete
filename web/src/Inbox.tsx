@@ -1,17 +1,18 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { AtSign, ChevronLeft, ChevronRight, Highlighter, Inbox as InboxIcon, MessageSquare, Pin, SlidersHorizontal, X } from 'lucide-react';
 import { inboxTabs, type InboxTab, type InboxItem } from '../../shared/protocol-inbox.js';
 import { inboxKeywordPattern } from '../../shared/inbox-keywords.js';
 import { Button } from '@/components/ui/button.js';
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogTitle, DialogTrigger } from '@/components/ui/dialog.js';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs.js';
-import { useAppSelector, useAppStore } from './app-store.js';
+import { useAppSelector } from './app-store.js';
 import { InboxKeywords } from './InboxKeywords.js';
 import { InboxRow } from './InboxRow.js';
 import { InboxRecoveryStatus } from './InboxRecoveryStatus.js';
 import type { AppActions } from './useAppActions.js';
 import { useInbox } from './useInbox.js';
 import { useInboxFocus } from './useInboxFocus.js';
+import type { MessageJump } from './useMessageJump.js';
 
 const filters = {
   unread: { name: 'Unread', icon: InboxIcon, empty: 'No unread messages', hint: 'New private messages, mentions and keyword matches appear here. Find your pins in Saved.' },
@@ -21,29 +22,23 @@ const filters = {
   saved: { name: 'Saved', icon: Pin, empty: 'No saved messages', hint: 'Pin a message in a private chat or channel to keep it here after reading.' },
 };
 
-export function Inbox({ open, onOpenChange, actions, onOpenArchive }: {
+export function Inbox({ open, onOpenChange, actions, jump }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  actions: Pick<AppActions, 'openInboxMessage' | 'setMessagePinned' | 'markMessageRead' | 'updatePreferences'>;
-  onOpenArchive: (item: InboxItem) => void;
+  actions: Pick<AppActions, 'setMessagePinned' | 'markMessageRead' | 'updatePreferences'>;
+  jump: MessageJump;
 }) {
-  const store = useAppStore();
   const keywords = useAppSelector(state => state.domain.preferences.inboxKeywords);
   const pattern = useMemo(() => open ? inboxKeywordPattern(keywords) : null, [keywords, open]);
   const { unreadCount, counts, filter, setFilter, page, retry, pageNumber, previous, next } = useInbox(open);
   const focus = useInboxFocus(open, page);
   const [managing, setManaging] = useState(false);
   const [error, setError] = useState('');
-  const [openingId, setOpeningId] = useState<string | null>(null);
-  const jump = useRef<AbortController | null>(null);
   const active = filters[filter];
   const EmptyIcon = active.icon;
-  useEffect(() => () => jump.current?.abort(), []);
 
   const cancelJump = () => {
-    jump.current?.abort();
-    jump.current = null;
-    setOpeningId(null);
+    jump.cancel();
     setError('');
   };
   const changeOpen = (value: boolean) => {
@@ -51,26 +46,11 @@ export function Inbox({ open, onOpenChange, actions, onOpenArchive }: {
     setManaging(false);
     onOpenChange(value);
   };
-  const openMessage = async (item: InboxItem) => {
-    cancelJump();
-    const { message } = item;
-    const available = store.getState().domain.buffers.some(buffer =>
-      buffer.id === message.bufferId && buffer.networkId === message.networkId);
-    if (!available) {
-      changeOpen(false);
-      onOpenArchive(item);
-      return;
-    }
-    const controller = new AbortController();
-    jump.current = controller;
-    setOpeningId(message.id);
-    const opened = await actions.openInboxMessage(message, controller.signal);
-    if (controller.signal.aborted) return;
-    if (opened) changeOpen(false);
-    else {
-      setOpeningId(null);
+  const openMessage = (item: InboxItem) => {
+    setError('');
+    void jump.open(item, () => {
       setError('Could not open this message. Refresh the inbox and try again.');
-    }
+    });
   };
 
   return (
@@ -143,8 +123,8 @@ export function Inbox({ open, onOpenChange, actions, onOpenArchive }: {
             ) : page.items.length ? (
               <ul key={`${filter}-${pageNumber}`} aria-label="Messages" className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
                 {page.items.map(item => (
-                  <InboxRow key={item.message.id} item={item} pattern={pattern} actions={actions} opening={openingId === item.message.id}
-                    onOpen={() => void openMessage(item)} onError={setError} />
+                  <InboxRow key={item.message.id} item={item} pattern={pattern} actions={actions} opening={jump.openingId === item.message.id}
+                    onOpen={() => openMessage(item)} onError={setError} />
                 ))}
               </ul>
             ) : (

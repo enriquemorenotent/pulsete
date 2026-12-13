@@ -139,7 +139,7 @@ export const DesktopShell = memo(function DesktopShell(props: DesktopShellProps)
     <DesktopShellLayout
       header={header}
       indexProgress={<AssistantIndexIndicator />}
-      inbox={<Inbox open={props.ui.inboxOpen} onOpenChange={props.ui.setInboxOpen} actions={props.actions} onOpenArchive={props.ui.openLogInspectorAt} />}
+      inbox={<Inbox open={props.ui.inboxOpen} onOpenChange={props.ui.setInboxOpen} actions={props.actions} jump={props.ui.messageJump} />}
       fileTransfers={<DccTransfersButton open={fileTransfersOpen} onOpenChange={setFileTransfersOpen} />}
       commandPalette={commandPalette}
       onJumpChatToLatest={jumpChatToLatest}
@@ -190,7 +190,7 @@ export const DesktopShell = memo(function DesktopShell(props: DesktopShellProps)
       chat={
         <ChatPaneContainer
           actions={props.actions}
-          transcriptCovered={props.ui.inboxOpen || props.ui.logInspectorOpen}
+          transcriptCovered={props.ui.inboxOpen || props.ui.logInspectorOpen || props.ui.messageJump.openingId !== null}
           applyServerMessages={props.applyServerMessages}
           composer={props.composer}
           contactNotifications={props.contactNotifications}

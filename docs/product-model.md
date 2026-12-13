@@ -163,6 +163,17 @@ that cursor to place unread dividers when history is visible.
 Muted nicks still leave transcript rows in history. Muting hides unread messages
 from the inbox and suppresses notifications and unread counts.
 
+### Desktop notifications
+
+When Pulsete is in the background, each channel or private chat with alerts
+enabled gets its own notification. Messages that arrive together share one
+alert. While the alert is active, new messages update its count and preview.
+Pulsete plays at most one notification sound per second across all chats.
+
+Click an alert to bring Pulsete forward and jump to the message in the preview.
+As in the Inbox, earlier messages above the visible area stay unread. Closed
+chats open in Chat history without reconnecting.
+
 ### Inbox
 
 Open **Inbox** in the toolbar or press **Ctrl+K** and choose **Open inbox**.

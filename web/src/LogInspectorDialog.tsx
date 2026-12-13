@@ -1,5 +1,5 @@
 import { LatestRequest } from './latest-request.js';
-import type { InboxItem } from '../../shared/protocol-inbox.js';
+import type { MessageTarget } from './useMessageJump.js';
 import {
   useEffect,
   useRef,
@@ -37,7 +37,7 @@ export type { LogInspectorDialogBodyProps } from './LogInspectorDialogBody.js';
 
 type LogInspectorDialogProps = {
   open: boolean;
-  initialTarget?: InboxItem;
+  initialTarget?: MessageTarget;
   networks: NetworkProfile[];
   mutedNicks: MutedNickState[];
   nickEmojis: NickEmojiState[];

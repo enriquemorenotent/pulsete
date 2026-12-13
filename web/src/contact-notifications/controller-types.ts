@@ -11,7 +11,7 @@ export type ContactNotificationsInput = {
   subscribeMessageArrivals: (listener: (arrival: MessageArrival) => void) => () => void;
   getAvatarIconUrl?: (buffer: BufferState) => string | null;
   networkNamesById: ReadonlyMap<string, string>;
-  onSelectBuffer: (buffer: BufferState) => void;
+  onOpenMessage: (arrival: MessageArrival) => void;
   selectedBufferId: string | null;
   systemNotificationIconsEnabled?: boolean;
   settings: ContactNotificationSettings;

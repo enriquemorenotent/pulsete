@@ -1,5 +1,8 @@
 import { contextBridge, ipcRenderer } from 'electron';
 import { editsFlushedChannel, flushEditsChannel, type DesktopEdits } from '../shared/desktop-edits.js';
+import { focusNotificationWindowChannel } from '../shared/desktop-notifications.js';
+
+contextBridge.exposeInMainWorld('focusPulseteWindow', () => ipcRenderer.send(focusNotificationWindowChannel));
 
 let flushEdits: (() => Promise<boolean>) | undefined;
 

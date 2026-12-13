@@ -24,6 +24,7 @@ import {
   resolveUserAvatarTarget,
 } from './user-avatars/override-model.js';
 import type { AppTransientUiState } from './useAppUiState.js';
+import { useMessageJump } from './useMessageJump.js';
 
 type AppBodyProps = Omit<
   DesktopShellProps,
@@ -74,11 +75,12 @@ export function AppBody(props: AppBodyProps) {
     },
     [props.actions],
   );
+  const messageJump = useMessageJump(props.actions, props.ui);
   const contactNotifications = useContactNotifications({
     subscribeMessageArrivals: store.subscribeMessageArrivals,
     getAvatarIconUrl: getNotificationAvatarIconUrl,
     networkNamesById,
-    onSelectBuffer: props.actions.selectTabBuffer,
+    onOpenMessage: messageJump.openNotification,
     selectedBufferId,
     systemNotificationIconsEnabled: showMedia,
     settings: preferences.contactNotifications,
@@ -99,13 +101,14 @@ export function AppBody(props: AppBodyProps) {
   );
   const ui = useMemo(() => ({
     ...props.ui,
+    messageJump,
     hideOfflineFriends: preferences.hideOfflineFriends,
     toggleHideOfflineFriends: () => {
       void props.actions.updatePreferences({
         hideOfflineFriends: !preferences.hideOfflineFriends,
       });
     },
-  }), [preferences.hideOfflineFriends, props.actions, props.ui]);
+  }), [messageJump, preferences.hideOfflineFriends, props.actions, props.ui]);
   const saveAvatarOverride = useCallback((input: {
     networkId: string;
     nick: string;

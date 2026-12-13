@@ -15,6 +15,7 @@ type NotificationOwnerOptions<Notification> = {
 
 type OwnedNotification<Notification> = {
   notification: Notification;
+  count: number;
   timer: unknown;
 };
 
@@ -51,7 +52,11 @@ export class NotificationOwner<Key, Notification> {
     return this.#entries.get(key)?.notification;
   }
 
-  track(key: Key, notification: Notification) {
+  count(key: Key) {
+    return this.#entries.get(key)?.count ?? 0;
+  }
+
+  track(key: Key, notification: Notification, count = 1) {
     const previous = this.#entries.get(key);
     if (previous) {
       this.#detach(key, previous);
@@ -61,6 +66,7 @@ export class NotificationOwner<Key, Notification> {
     }
     const entry: OwnedNotification<Notification> = {
       notification,
+      count,
       timer: this.#scheduler.setTimeout(
         () => this.close(key, notification),
         this.#lifetimeMs,

@@ -3,6 +3,7 @@ import {
   addContactNotificationChannel,
   addContactNotificationContact,
   canPlayContactNotificationCue,
+  isContactNotificationAllowed,
   isMessageArrivalNotificationAllowed,
   removeContactNotificationChannel,
   removeContactNotificationContact,
@@ -26,6 +27,7 @@ import {
   type ContactSystemNotificationHandle,
 } from './system-notification.js';
 import { NotificationOwner } from './notification-owner.js';
+import { createMessageBatches } from './message-batches.js';
 export type { ContactNotificationsController } from './controller-types.js';
 
 export function useContactNotifications(
@@ -112,7 +114,12 @@ export function useContactNotifications(
     if (!AudioContextClass) {
       return null;
     }
-    audioContextRef.current ??= new AudioContextClass();
+    try {
+      audioContextRef.current ??= new AudioContextClass();
+    } catch {
+      // An unavailable audio device must not interrupt the arrival stream.
+      return null;
+    }
     return audioContextRef.current;
   }, []);
 
@@ -141,46 +148,45 @@ export function useContactNotifications(
 
   const currentInput = useRef(input);
   currentInput.current = input;
-  useEffect(() => input.subscribeMessageArrivals(({ buffer, message }) => {
-    const input = currentInput.current;
-    const settings = input.settings;
-    if (!isMessageArrivalNotificationAllowed({
-      arrival: { buffer, message }, settings,
-      selectedBufferId: input.selectedBufferId,
-      appVisibleAndFocused: !shouldShowSystemNotification(),
-    })) return;
-    const eligibleNotification = { buffer, latestMessage: message };
-    const shouldPlayAudio = settings.enabled;
-    const shouldNotify =
-      settings.systemEnabled
-      && getNotificationPermission() === 'granted'
-      && shouldShowSystemNotification();
-    if (!shouldPlayAudio && !shouldNotify) {
-      return;
-    }
-    const now = typeof performance !== 'undefined' ? performance.now() : Date.now();
-    if (!canPlayContactNotificationCue(now, lastPlayedAtRef.current)) {
-      return;
-    }
-    lastPlayedAtRef.current = now;
-    if (shouldPlayAudio) {
-      const audioContext = ensureAudioContext();
-      if (audioContext) {
-        void playCue(audioContext, settings.sound);
-      }
-    }
-    if (shouldNotify) {
+  useEffect(() => {
+    const batches = createMessageBatches((arrival, arrivalCount) => {
+      const current = currentInput.current;
+      const { buffer, message } = arrival;
+      // The window or notification settings may have changed during the burst.
+      if (!current.settings.systemEnabled || !shouldShowSystemNotification()
+        || getNotificationPermission() !== 'granted'
+        || !isContactNotificationAllowed(current.settings, buffer, message)) return;
       showContactSystemNotification({
-        avatarIconUrl: input.getAvatarIconUrl?.(eligibleNotification.buffer),
-        buffer: eligibleNotification.buffer,
-        iconsEnabled: input.systemNotificationIconsEnabled,
-        latestMessage: eligibleNotification.latestMessage,
-        networkNamesById: input.networkNamesById,
+        arrivalCount,
+        avatarIconUrl: current.getAvatarIconUrl?.(buffer),
+        buffer,
+        iconsEnabled: current.systemNotificationIconsEnabled,
+        latestMessage: message,
+        networkNamesById: current.networkNamesById,
         notificationOwner,
-        onSelectBuffer: input.onSelectBuffer,
+        onSelectBuffer: () => currentInput.current.onOpenMessage(arrival),
       });
-    }
-  }), [input.subscribeMessageArrivals, notificationOwner, ensureAudioContext]);
+    });
+    const unsubscribe = input.subscribeMessageArrivals(arrival => {
+      const { settings, selectedBufferId } = currentInput.current;
+      const background = shouldShowSystemNotification();
+      if (!isMessageArrivalNotificationAllowed({
+        arrival, settings, selectedBufferId, appVisibleAndFocused: !background,
+      })) return;
+      if (settings.systemEnabled && background && getNotificationPermission() === 'granted') {
+        batches.add(arrival);
+      }
+      if (!settings.enabled) return;
+      const now = typeof performance !== 'undefined' ? performance.now() : Date.now();
+      if (!canPlayContactNotificationCue(now, lastPlayedAtRef.current)) return;
+      lastPlayedAtRef.current = now;
+      void playCue(ensureAudioContext(), settings.sound);
+    });
+    return () => {
+      unsubscribe();
+      batches.clear();
+    };
+  }, [input.subscribeMessageArrivals, notificationOwner, ensureAudioContext]);
 
   return useMemo(() => ({
     settings,

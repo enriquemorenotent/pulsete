@@ -60,8 +60,8 @@ export const createMessagePinActions = ({
       mapResult: () => true,
     });
 
-  // All jumps replace the same viewport. An inbox jump must load the target
-  // before selecting it so an initial history read cannot acknowledge the chat.
+  // Inbox and notification jumps load the target before selecting the chat
+  // so an initial history read cannot acknowledge skipped messages.
   const openWindow = async (
     bufferId: string,
     load: (signal: AbortSignal) => Promise<{
@@ -77,8 +77,10 @@ export const createMessagePinActions = ({
       : currentVisit(bufferId);
     let opened = false;
     await windowRequest.run({
-      load: signal => readHistoryResponse({ bufferId, subscribeActions, kind: 'window' },
-        () => load(inbox ? AbortSignal.any([signal, inbox.signal]) : signal)),
+      load: signal => readHistoryResponse({
+        bufferId, subscribeActions, kind: 'window',
+        onSessionEnd: () => { if (!signal.aborted) windowRequest.cancel(); },
+      }, () => load(inbox ? AbortSignal.any([signal, inbox.signal]) : signal)),
       onLoaded: ({ messages, hasOlder, hasNewer, targetMessageId }) => {
         if (!current()) return;
         if (inbox && targetMessageId !== inbox.messageId) return;
