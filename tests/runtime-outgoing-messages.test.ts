@@ -141,9 +141,31 @@ test('labeled ACKs, out of order echoes and rejections settle only the matching 
   assert.ok(socket.sent.some(event => event.type === 'error' && event.retryDraft?.body === 'third'));
 });
 
+test('only our matching live echo confirms /msg to an unjoined channel without opening it', async t => {
+  const { send, receive, outgoing, storage, networkId, socket, expire } = await setup(t);
+  const lines = () => storage.conversations.listAllMessages(networkId, '#other');
+  send('hello', '#other');
+  const attempt = outgoing()[0]!;
+  receive(':peer!u@host PRIVMSG #other :hello');
+  receive(':tester!u@host PRIVMSG #other :unrelated');
+  assert.deepEqual(outgoing(), [attempt]);
+  assert.deepEqual(lines(), []);
+  receive('@msgid=external :tester!u@host PRIVMSG #OTHER :hello');
+  receive(':tester!u@host PRIVMSG #other :hello');
+  expire();
+  assert.deepEqual(outgoing(), []);
+  assert.deepEqual(lines().map(m => m.body), ['hello']);
+  assert.equal(storage.conversations.getBufferByTarget(networkId, '#other'), null);
+  const append = socket.sent.find(event => event.type === 'message.append' && event.outgoingId === attempt.id);
+  const parsed = serverMessageSchema.parse(append);
+  assert.ok(parsed.type === 'message.append' && parsed.outgoingId === attempt.id);
+  assert.equal(parsed.message.id, lines()[0]!.id);
+});
+
 test('a labeled server without echo records one message only after its ACK', async t => {
-  const { send, receive, connection, outgoing, history } = await setup(t, ['batch', 'labeled-response']);
+  const { send, receive, connection, outgoing, history, socket } = await setup(t, ['batch', 'labeled-response']);
   send('ack only');
+  const attempt = outgoing()[0]!;
   const label = connection.replyTracker.pendingReplyContexts.find(c => c.kind === 'message')!.label;
   assert.equal(history().length, 0);
   assert.equal(outgoing()[0]?.state, 'sending');
@@ -151,6 +173,7 @@ test('a labeled server without echo records one message only after its ACK', asy
   receive(`@label=${label} :server ACK`);
   assert.equal(outgoing().length, 0);
   assert.deepEqual(history().map(m => m.body), ['ack only']);
+  assert.ok(socket.sent.some(event => event.type === 'message.append' && event.outgoingId === attempt.id));
 });
 
 test('direct messages, slash commands and dismissals retain the intended conversation', async t => {

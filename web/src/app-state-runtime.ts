@@ -64,6 +64,16 @@ export const reduceRuntimeDomain = (
         ...domain,
         drafts: domain.drafts.filter(({ bufferId }) => bufferId !== action.bufferId),
       };
+    case 'confirm-outgoing':
+      return {
+        ...domain,
+        drafts: domain.drafts.flatMap(draft => {
+          if (!draft.outgoing?.some(item => item.id === action.id)) return [draft];
+          const outgoing = draft.outgoing.filter(item => item.id !== action.id);
+          if (!outgoing.length && !draft.body && !draft.recovered?.length) return [];
+          return [{ ...draft, outgoing: outgoing.length ? outgoing : undefined }];
+        }),
+      };
     case 'complete-browser-storage-import':
       return { ...domain, browserStorageImportPending: false };
     case 'upsert-network': {

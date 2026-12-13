@@ -36,6 +36,7 @@ type ChatTranscriptVirtuosoProps = {
   focusRowIndex: number | null;
   highlightedMessageId?: string | null;
   readMarkerRef?: ReadMarkerRef;
+  readMarkerRowKey?: string;
   initialHistoryPending?: boolean;
   initialScrollTarget: TranscriptInitialScrollTarget;
   inlineImageRendering?: InlineImageRenderingMode;
@@ -158,7 +159,7 @@ function TranscriptViewport(props: ChatTranscriptVirtuosoProps) {
     ],
   );
   const computeItemKey = useCallback((_index: number, row: TranscriptRow) => row.key, []);
-  const lastRowKey = rowKeys.at(-1);
+  const lastRowKey = props.readMarkerRowKey;
   const jumpTarget = viewport.followOutput === 'auto' ? undefined : props.focusMessageId;
   const renderItemContent = useCallback(
     (_index: number, row: TranscriptRow) => {

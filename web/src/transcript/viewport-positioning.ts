@@ -2,6 +2,10 @@ const unreadViewportOffsetRatio = 0.25;
 export const firstItemIndexBase = 1_000_000;
 export const topAutoLoadThreshold = 240;
 
+// A send can disappear on confirmation without any history being evicted.
+export const isHistoryRowKey = (key: string) =>
+  !key.startsWith('day-divider:') && !key.startsWith('unread-divider:') && !key.startsWith('message:outgoing:');
+
 export type ScrollBehavior = 'auto' | false;
 
 export type TranscriptScrollSnapshot =

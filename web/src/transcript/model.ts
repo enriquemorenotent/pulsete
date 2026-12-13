@@ -20,11 +20,16 @@ import {
   resolveTimestampGroupKey,
 } from './timestamp-groups.js';
 
+// Sending state belongs to the live view only. It never enters message history.
+export type TranscriptMessage = ChatMessage & {
+  sending?: { since: number; count: number; latest: boolean };
+};
+
 export type ChatTranscriptMessageRow = {
   kind: 'message';
   key: string;
   hideTimestamp: boolean;
-  message: ChatMessage;
+  message: TranscriptMessage;
 };
 
 export type ChatTranscriptMutedGroupRow = {

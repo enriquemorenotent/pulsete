@@ -115,23 +115,72 @@ test('Stop cancels a connection that is still waiting for the server to log in',
   }
 });
 
+test('pending lines share one delayed spinner and keep the transcript in place', async ({ app, page }) => {
+  const server = await historyIrcServer(() => {}, { support: false, capabilities: ['echo-message'] });
+  const composer = page.getByRole('textbox', { name: 'Message', exact: true });
+  const transcript = page.locator('[data-virtuoso-scroller=true]');
+  const pending = transcript.locator('[data-message-delivery="sending"]');
+  const spinner = transcript.getByRole('status', { name: /^Sending/ });
+  const echo = (body: string) => ':tester!u@host PRIVMSG #help :' + body;
+  const send = async (text: string) => {
+    await composer.fill(text);
+    await composer.press('Enter');
+    await expect(pending.getByText(text, { exact: true })).toBeVisible();
+  };
+  try {
+    await page.clock.install({ time: new Date(Date.now() - 60_000) });
+    await startChat(app, page, server);
+    await expect(transcript.getByText('JOIN', { exact: true })).toBeVisible();
+    const height = await transcript.evaluate(node => node.clientHeight);
+    // Keep the browser clock behind the local server while advancing frames.
+    await page.clock.pauseAt(new Date(Date.now() - 2_000));
+    await send('Quick reply');
+    await page.clock.runFor(100);
+    await expect(spinner).toHaveCount(0);
+    server.send(echo('Quick reply'));
+    await expect(pending).toHaveCount(0);
+    await page.clock.runFor(350);
+    await expect(spinner).toHaveCount(0);
+    await expect(transcript.getByText('Quick reply', { exact: true })).toHaveCount(1);
+
+    const lines = ['One', 'Two', 'Three', 'Four', 'Five'];
+    for (const line of lines) await send(line);
+    await page.clock.runFor(280);
+    await expect(spinner).toHaveCount(0);
+    await page.clock.runFor(40);
+    await expect(spinner).toHaveAccessibleName('Sending 5 messages');
+    await expect(pending.last().getByRole('status')).toBeInViewport();
+    await expect(pending.first()).toBeInViewport();
+    await expect(pending.getByRole('button', { name: 'Pin message' })).toHaveCount(0);
+    expect(await transcript.evaluate(node => node.clientHeight)).toBe(height);
+    await expect(page.getByRole('region', { name: 'Outgoing messages' })).toHaveCount(0);
+    server.send(...lines.map(echo));
+    await expect(pending).toHaveCount(0);
+    await expect(spinner).toHaveCount(0);
+    for (const line of lines) await expect(transcript.getByText(line, { exact: true })).toHaveCount(1);
+  } finally { await server.close(); }
+});
+
 test('sending survives a drop and a reload, then retries once without clearing a newer draft', async ({ app, page }) => {
   const server = await historyIrcServer(() => {}, { support: false, capabilities: ['echo-message'] });
   const sent = () => server.received.filter(line => line.startsWith('PRIVMSG '));
   const composer = page.getByRole('textbox', { name: 'Message', exact: true });
   const panel = page.getByRole('region', { name: 'Outgoing messages' });
   const retryMessage = panel.getByRole('button', { name: 'Retry', exact: true });
+  const sending = page.getByRole('status', { name: 'Sending', exact: true });
   try {
     const { retry } = await startChat(app, page, server);
     await composer.fill('Are we still meeting?');
     await expect.poll(() => app.storage.drafts.get('help')?.body).toBe('Are we still meeting?');
     await composer.press('Enter');
-    await expect(panel.getByText('Sending', { exact: true })).toBeVisible();
+    await expect(sending).toBeVisible();
+    await expect(panel).toHaveCount(0);
     await expect(retryMessage).toHaveCount(0);
     await expect.poll(sent).toEqual(['PRIVMSG #help :Are we still meeting?']);
     await composer.fill('Newer draft');
     server.drop();
     await expect(panel.getByText('Send unconfirmed')).toBeVisible();
+    await expect(sending).toHaveCount(0);
     const channel = page.getByRole('button', { name: /^Open #help/ });
     await expect(channel).toHaveAccessibleDescription('Send unconfirmed');
     await expect(retryMessage).toBeDisabled();
@@ -145,11 +194,12 @@ test('sending survives a drop and a reload, then retries once without clearing a
     await expect(composer).toHaveValue('Newer draft');
     expect(sent()).toHaveLength(1);
     await retryMessage.click();
-    await expect(panel.getByText('Sending', { exact: true })).toBeVisible();
+    await expect(sending).toBeVisible();
+    await expect(panel).toHaveCount(0);
     await expect.poll(sent).toHaveLength(2);
     expect(sent()[1]).toBe(sent()[0]);
     server.send(':tester!u@host PRIVMSG #help :Are we still meeting?');
-    await expect(panel).toHaveCount(0);
+    await expect(sending).toHaveCount(0);
     await expect(channel).not.toHaveAccessibleDescription('Send unconfirmed');
     await expect(page.getByText('Are we still meeting?', { exact: true })).toHaveCount(1);
     await expect(composer).toHaveValue('Newer draft');
@@ -189,6 +239,7 @@ test('edit is available offline and saves a separate draft until the user sends 
     await expect.poll(sent).toHaveLength(2);
     expect(sent()[1]).toBe('PRIVMSG #help :\u0001ACTION waves again\u0001');
     server.send(':tester!u@host PRIVMSG #help :\u0001ACTION waves again\u0001');
+    await expect(page.locator('[data-message-delivery="sending"]')).toHaveCount(0);
     await expect(panel).toHaveCount(0);
     await expect(composer).toHaveValue('Another idea');
     await expect.poll(() => app.storage.drafts.get('help')?.recovered).toBeUndefined();

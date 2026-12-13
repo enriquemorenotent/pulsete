@@ -8,6 +8,7 @@ import { ChatPaneHeader } from './ChatPaneHeader.js';
 import { ChatPaneMessageList } from './ChatPaneMessageList.js';
 import type { ReadMarkerRef } from './transcript/read-receipt.js';
 import { ChatPaneStatusBanner } from './ChatPaneStatusBanner.js';
+import { OutgoingMessages, type OutgoingMessagesProps } from './OutgoingMessages.js';
 import { DeleteHistoryDialog } from './DeleteHistoryDialog.js';
 import type { ContactRuleHandlers, ContactRuleState } from './contact-notifications/contact-rules.js';
 import { HistorySearchDialog } from './HistorySearchDialog.js';
@@ -36,7 +37,7 @@ export type ChatPaneProps = {
   replySuggestion?: string | null;
   sendFile?: ReactNode;
   fileTransferStatus?: ReactNode;
-  outgoingMessages?: ReactNode;
+  outgoingMessages?: OutgoingMessagesProps;
   onDismissReplySuggestion?: () => void;
   onTakeReplySuggestion?: (displayed: string) => boolean;
   focusContextKey?: string | null;
@@ -183,6 +184,8 @@ export const ChatPane = memo(function ChatPane(props: ChatPaneProps) {
         jumpToLatestRequestId={(props.jumpToLatestRequestId ?? 0) + returnToLatestRequestId}
         messageFocusRequest={props.messageFocusRequest}
         messages={props.selectedMessages}
+        outgoing={props.outgoingMessages?.messages}
+        selfNick={props.workspace.selectedRuntime?.nick ?? props.workspace.selectedNetwork?.nick}
         mutedNicks={props.mutedNicks}
         emptyBody={props.workspace.emptyBody}
         mode={defaultMessageDisplayMode}
@@ -202,7 +205,7 @@ export const ChatPane = memo(function ChatPane(props: ChatPaneProps) {
         onSetMessagePinned={props.onSetMessagePinned}
       />
       {props.fileTransferStatus}
-      {props.outgoingMessages}
+      {props.outgoingMessages && <OutgoingMessages key={props.outgoingMessages.buffer.id} {...props.outgoingMessages} />}
       {props.workspace.composerMode !== 'hidden' ? (
         <ChatPaneComposer
           draft={props.draft}

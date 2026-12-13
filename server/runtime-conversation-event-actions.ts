@@ -69,9 +69,10 @@ export const handleRuntimeConversationMessageEvent = (
 ) => {
   // A live delivery can arrive just after the same server ID was replayed.
   if (isTaggedMessageId(event.message.id) && options.conversations.getMessageById(event.message.id)) return [];
+  const isChannel = (target: string) => isChannelTarget(target, options.conversations.getServerRules(event.message.networkId));
   const openTargetNotice = event.message.kind === 'notice'
     && event.message.target !== 'server'
-    && !isChannelTarget(event.message.target, options.conversations.getServerRules(event.message.networkId))
+    && !isChannel(event.message.target)
     && !findOpenBufferByTarget(options, event.message.networkId, event.message.target);
   const message = openTargetNotice ? { ...event.message, target: 'server' } : event.message;
   const messageMuted = isUserMuted(
@@ -89,11 +90,11 @@ export const handleRuntimeConversationMessageEvent = (
     currentNick: event.currentNick,
     altNicks: event.altNicks,
     messageMuted,
-    allowCreateBuffer: !messageMuted
-      || message.self
-      || message.target === 'server'
-      || isChannelTarget(message.target, options.conversations.getServerRules(message.networkId))
-      || (message.kind !== 'line' && message.kind !== 'action'),
+    // Save a confirmed /msg in channel history without opening or rejoining it.
+    allowCreateBuffer: event.outgoingId
+      ? !isChannel(message.target)
+      : !messageMuted || message.self || message.target === 'server'
+        || (message.kind !== 'line' && message.kind !== 'action') || isChannel(message.target),
   });
   const arrivalBuffer = !messageMuted && !message.self && !message.historical
     && (!message.delivery || message.delivery === 'live')
@@ -104,6 +105,7 @@ export const handleRuntimeConversationMessageEvent = (
   const messages: ServerMessage[] = [
     ...(retargetNotice ? [{ type: 'message.append', message: retargetNotice } satisfies ServerMessage] : []),
     { type: 'message.append', message: saved,
+      ...(event.outgoingId ? { outgoingId: event.outgoingId } : {}),
       ...(arrivalBuffer && arrivalBuffer.kind !== 'server' ? { arrival: { buffer: arrivalBuffer } } : {}),
     },
     ...displacedBuffers.map(buffer => ({ type: 'buffer.upsert' as const, buffer })),

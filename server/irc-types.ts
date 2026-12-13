@@ -71,7 +71,7 @@ export type RuntimeEvent =
       truncated: boolean;
     }
   | { type: 'channel-list-failed'; networkId: string; requestId: string; message: string }
-  | { type: 'message'; message: MessageInput; currentNick?: string; altNicks?: string[] }
+  | { type: 'message'; message: MessageInput; outgoingId?: string; currentNick?: string; altNicks?: string[] }
   | {
       type: 'friend-presence';
       networkId: string;

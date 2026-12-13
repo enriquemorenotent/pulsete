@@ -52,7 +52,7 @@ export const handleIrcLine = (connection: IrcConnectionState, line: string) => {
   if (command === 'ACK' && replyLabel) {
     const context = connection.consumeReplyContext(command, params, nick, undefined, replyLabel);
     if (context?.kind === 'message' && context.pendingMessage) {
-      emitMessage(connection, context.pendingMessage);
+      emitMessage(connection, context.pendingMessage, context.receipt?.id);
       context.receipt?.settle('confirmed');
     }
     return;

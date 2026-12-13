@@ -174,7 +174,12 @@ export const serverMessageSchema = z.discriminatedUnion('type', [
     requestId: z.string(),
     message: z.string(),
   }),
-  baseServerSchema.extend({ type: z.literal('message.append'), message: chatMessageSchema, arrival: z.object({ buffer: bufferSchema }).optional() }),
+  baseServerSchema.extend({
+    type: z.literal('message.append'),
+    message: chatMessageSchema,
+    outgoingId: z.string().uuid().optional(),
+    arrival: z.object({ buffer: bufferSchema }).optional(),
+  }),
   baseServerSchema.extend({ type: z.literal('message.upsert'), message: chatMessageSchema }),
   baseServerSchema.extend({ type: z.literal('message.pin.updated'), message: chatMessageSchema }),
   baseServerSchema.extend({

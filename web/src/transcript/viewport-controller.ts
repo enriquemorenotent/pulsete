@@ -1,5 +1,5 @@
 import { captureTranscriptScrollSnapshot } from './capture-scroll-snapshot.js';
-import { resolveRestoredTranscriptScrollIndex, type TranscriptScrollSnapshot } from './viewport-positioning.js';
+import { isHistoryRowKey, resolveRestoredTranscriptScrollIndex, type TranscriptScrollSnapshot } from './viewport-positioning.js';
 
 type ViewportState =
   | { kind: 'following-latest'; position: TranscriptScrollSnapshot | null }
@@ -111,7 +111,7 @@ export class TranscriptViewportController {
     // There is no last row to restore after a history clear.
     if (rowKeys.length === 0) return null;
     const retained = new Set(rowKeys);
-    const messages = previous.rows.filter(key => !key.startsWith('day-divider:') && !key.startsWith('unread-divider:'));
+    const messages = previous.rows.filter(isHistoryRowKey);
     const evicted = messages.length > 0 && (!retained.has(messages[0]!) || !retained.has(messages.at(-1)!));
     const latest = { index: rowKeys.length - 1, offset: 0, align: 'end' as const };
     // A latest request wins when replacing the window. Ordinary latest requests
@@ -135,7 +135,7 @@ export class TranscriptViewportController {
     const retained = new Set(rowKeys);
     const position = captureTranscriptScrollSnapshot(scroller, previousRows, hasNewerHistory, {
       isAtLatest: () => this.shouldFollowLatest(hasNewerHistory),
-      acceptRow: key => retained.has(key) && !key.startsWith('day-divider:') && !key.startsWith('unread-divider:'),
+      acceptRow: key => retained.has(key) && isHistoryRowKey(key),
     });
     return resolveRestoredTranscriptScrollIndex({ firstItemIndex: 0, rowKeys, snapshot: position });
   }

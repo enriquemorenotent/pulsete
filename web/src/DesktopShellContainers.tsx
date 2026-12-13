@@ -3,7 +3,6 @@ import { memo, useMemo, type ReactNode } from 'react';
 import { ConnectionSidebar } from './ConnectionSidebar.js';
 import { DccSendButton, DccSendStatus, DccUnavailableButton } from './DccTransfers.js';
 import { ChatPane } from './ChatPane.js';
-import { OutgoingMessages } from './OutgoingMessages.js';
 import { CommandPaletteDialog } from './CommandPaletteDialog.js';
 import {
   selectChannels,
@@ -158,6 +157,8 @@ export const ChatPaneContainer = memo(function ChatPaneContainer({
   const networks = useAppSelector(selectNetworks);
   const selectedMessages = useAppSelector(selectSelectedMessages);
   const workspace = useAppSelector(selectWorkspace);
+  const outgoing = useAppSelector(state =>
+    state.domain.drafts.find(draft => draft.bufferId === workspace.selectedBuffer?.id)?.outgoing);
   const dispatch = useAppDispatch();
   const store = useAppStore();
   const suggestionBuffer = useAppSelector(selectReplySuggestionBuffer);
@@ -215,15 +216,14 @@ export const ChatPaneContainer = memo(function ChatPaneContainer({
       <ChatPane
         {...model}
         readMarkerRef={readMarkerRef}
-        outgoingMessages={workspace.selectedBuffer && (
-          <OutgoingMessages
-            buffer={workspace.selectedBuffer}
-            connected={gatewayStatus === 'connected'}
-            canRetry={!workspace.composerDisabled && workspace.selectedRuntime?.phase === 'connected'}
-            onResolve={actions.resolveOutgoing}
-            onEdit={composer.requestDraftEdit}
-          />
-        )}
+        outgoingMessages={workspace.selectedBuffer && outgoing?.length ? {
+          buffer: workspace.selectedBuffer,
+          messages: outgoing,
+          connected: gatewayStatus === 'connected',
+          canRetry: !workspace.composerDisabled && workspace.selectedRuntime?.phase === 'connected',
+          onResolve: actions.resolveOutgoing,
+          onEdit: composer.requestDraftEdit,
+        } : undefined}
         replySuggestion={suggestion}
         sendFile={canSendFile && directMessage && (routedConnection
           ? <DccUnavailableButton location={workspace.selectedNetwork?.nordVpnLocation} />

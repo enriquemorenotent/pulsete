@@ -105,6 +105,7 @@ export type Action =
   | { type: 'remove-avatar-override'; avatarOverrideId: string }
   | { type: 'upsert-draft'; draft: BufferDraft }
   | { type: 'remove-draft'; bufferId: string }
+  | { type: 'confirm-outgoing'; id: string }
   | { type: 'complete-browser-storage-import' }
   | { type: 'friend-presence'; onlineSince?: number; friendId: string; presence: PresenceStatus }
   | { type: 'query-presence'; bufferId: string; presence: PresenceStatus }

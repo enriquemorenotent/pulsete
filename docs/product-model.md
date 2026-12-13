@@ -60,15 +60,19 @@ phase is runtime state.
 ## Outgoing messages
 
 On networks with `echo-message` or `labeled-response`, Pulsete saves a chat
-message locally before writing it to the connection. **Sending** appears above
-the composer while Pulsete waits for the server. A matching live echo or
-labeled acknowledgment adds one message to history. This confirms server
-acceptance only. It cannot tell you whether another person read the message.
+message locally before writing it to the connection. The message appears
+immediately in the chat. If confirmation takes more than 300 ms, one small
+spinner appears beside the newest pending line.
+
+A matching live echo or labeled acknowledgment replaces the pending line and
+adds one message to history. A confirmed `/msg` to a channel you haven't joined
+leaves the channel closed. Confirmation means the server accepted the message.
+It cannot tell you whether another person read it.
 
 After a timeout, disconnect or restart, **Send unconfirmed** keeps the original
-text in the conversation where you typed it. A warning in the sidebar helps you
-find it again. The server might already have accepted the message. Pulsete
-never resends it automatically.
+text above the composer in the conversation where you typed it, newest first.
+A warning in the sidebar helps you find it again. The server might already
+have accepted the message. Pulsete never resends it automatically.
 
 - **Retry** sends the original text again to the original target.
 - **Edit** opens a separate recovered draft. A newer draft stays intact.

@@ -1,4 +1,5 @@
 import { useCallback, useLayoutEffect, useRef, useState } from 'react';
+import { isHistoryRowKey } from './viewport-positioning.js';
 
 type SetFirstItemIndex = (value: number | ((current: number) => number)) => void;
 
@@ -25,8 +26,7 @@ export const useTranscriptOlderHistory = (
   if (previousRows !== params.rowKeys) {
     setPreviousRows(params.rowKeys);
     const nextIndexes = new Map(params.rowKeys.map((key, index) => [key, index]));
-    const previousIndex = previousRows.findIndex((key) =>
-      !key.startsWith('day-divider:') && !key.startsWith('unread-divider:') && nextIndexes.has(key));
+    const previousIndex = previousRows.findIndex(key => isHistoryRowKey(key) && nextIndexes.has(key));
     if (previousIndex >= 0) {
       const nextIndex = nextIndexes.get(previousRows[previousIndex]!)!;
       const delta = previousIndex - nextIndex;

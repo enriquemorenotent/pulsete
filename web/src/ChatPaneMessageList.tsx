@@ -1,5 +1,6 @@
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { BufferState, ChannelUserState, ChatMessage, MutedNickState, NickEmojiState } from '../../shared/protocol-chat.js';
+import type { OutgoingMessage } from '../../shared/protocol-preferences.js';
 import type { NetworkUserIdentity } from '../../shared/user-identity.js';
 import type { ReadMarkerRef } from './transcript/read-receipt.js';
 import {
@@ -15,6 +16,7 @@ import {
   resolveTranscriptMessageLocation,
 } from './transcript/model.js';
 import { useChatTranscriptModel } from './transcript/use-chat-transcript-model.js';
+import { appendSendingRows } from './transcript/outgoing.js';
 import { ChatTranscriptStatic } from './ChatTranscriptStatic.js';
 import { ChatTranscriptVirtuoso } from './ChatTranscriptVirtuoso.js';
 import { TranscriptLoadingState } from './ChatPaneTranscriptDecorations.js';
@@ -34,6 +36,8 @@ type ChatPaneMessageListProps = {
     requestId: number;
   } | null;
   messages: ChatMessage[];
+  outgoing?: readonly OutgoingMessage[];
+  selfNick?: string;
   mutedNicks: MutedNickState[];
   emptyBody: string;
   inlineImageRendering?: InlineImageRenderingMode;
@@ -107,7 +111,12 @@ export const ChatPaneMessageList = memo(function ChatPaneMessageList(
     }),
     [firstUnreadDividerIndex, props.listKind, props.messages, props.mutedNicks, props.selectedBuffer?.id],
   );
-  const transcriptModel = useChatTranscriptModel(transcriptModelInput);
+  const historyModel = useChatTranscriptModel(transcriptModelInput);
+  const transcriptModel = useMemo(
+    () => props.hasNewerHistory ? historyModel
+      : appendSendingRows(historyModel, props.selectedBuffer, props.outgoing, props.selfNick),
+    [historyModel, props.hasNewerHistory, props.selectedBuffer, props.outgoing, props.selfNick],
+  );
   const activeFocusRequest =
     props.messageFocusRequest?.bufferId === props.selectedBuffer?.id
       ? props.messageFocusRequest
@@ -215,6 +224,7 @@ export const ChatPaneMessageList = memo(function ChatPaneMessageList(
       focusRowIndex={focusedMessageLocation?.rowIndex ?? null}
       jumpToLatestRequestId={props.jumpToLatestRequestId ?? 0}
       readMarkerRef={props.readMarkerRef}
+      readMarkerRowKey={historyModel.flatRows.at(-1)?.key}
       initialHistoryPending={props.initialHistoryPending}
       initialScrollTarget={initialScrollTarget}
       inlineImageRendering={props.inlineImageRendering}

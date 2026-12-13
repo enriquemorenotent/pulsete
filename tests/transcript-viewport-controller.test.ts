@@ -56,6 +56,18 @@ test('window replacement honors latest and message targets before an evicted anc
 });
 
 
+test('confirming or dropping a pending line keeps the current transcript mounted', () => {
+  const controller = new TranscriptViewportController();
+  const rows = ['day-divider:today', 'message:a', 'message:outgoing:1'];
+  const input = {
+    previous: { rows, hasNewerHistory: false, jumpToLatestRequestId: 0, focusRequestId: 0 },
+    hasNewerHistory: false, jumpToLatestRequestId: 0, focusRequestId: 0, focusRowIndex: null, scroller: null,
+  };
+  assert.equal(controller.resolveWindowChange({ ...input, rowKeys: ['day-divider:today', 'message:a', 'message:b'] }), null);
+  assert.equal(controller.resolveWindowChange({ ...input, rowKeys: rows.slice(0, -1) }), null);
+  assert.deepEqual(controller.resolveWindowChange({ ...input, rowKeys: ['message:b'] }), { index: 0, align: 'end', offset: 0 });
+});
+
 test('clearing a followed transcript never restores a negative last-row index', () => {
   const controller = new TranscriptViewportController();
   const anchor = controller.resolveWindowChange({

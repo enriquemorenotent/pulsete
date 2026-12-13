@@ -52,7 +52,7 @@ const sendChatMessage = (
   context.receipt = receipt;
   const payload = chatPayload(text, action);
   if (sendTrackedRaw(connection, `PRIVMSG ${target} :${payload}`, sourceTarget, context) && !waitForReply) {
-    emitMessage(connection, self);
+    emitMessage(connection, self, receipt?.id);
     receipt?.settle('confirmed');
   }
 };

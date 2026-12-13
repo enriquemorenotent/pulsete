@@ -30,13 +30,20 @@ export const handleTextMessage = (
     return;
   }
   const rawTarget = params[0] ?? 'server';
-  const trackedChannel = isChannelTarget(rawTarget, connection.lifecycle.serverSupport.rules) ? connection.resolveTrackedChannel(rawTarget) : null;
-  if (isChannelTarget(rawTarget, connection.lifecycle.serverSupport.rules) && !trackedChannel) {
+  // A /msg to a channel we haven't joined can still have a valid self echo.
+  // Only a matching live receipt may bypass the untracked-channel filter.
+  const echo = ownMessage && command === 'PRIVMSG'
+    ? connection.consumeReplyContext(command, params, nick, rawTarget, replyLabel)
+    : null;
+  const receipt = echo?.kind === 'message' && echo.action?.state === 'confirmed' ? echo.receipt : undefined;
+  const channel = isChannelTarget(rawTarget, connection.lifecycle.serverSupport.rules);
+  const trackedChannel = channel ? connection.resolveTrackedChannel(rawTarget) : null;
+  if (channel && !trackedChannel && !receipt) {
     return;
   }
   const payload = params[1] ?? '';
   const ctcp = stripCtcp(payload);
-  const isDirectTarget = !isChannelTarget(rawTarget, connection.lifecycle.serverSupport.rules) && isSelfNick(connection, rawTarget);
+  const isDirectTarget = !channel && isSelfNick(connection, rawTarget);
   const isDirectCtcp = isDirectTarget && ctcp !== null && !ctcp.startsWith('ACTION ');
   const isDirectServiceMessage = isDirectTarget && !!nick && isServiceNick(nick);
   const isDirectUserNotice =
@@ -98,12 +105,9 @@ export const handleTextMessage = (
     historical,
     ts: serverTime ?? undefined,
   });
-  const echo = ownMessage && command === 'PRIVMSG'
-    ? connection.consumeReplyContext(command, params, nick, rawTarget, replyLabel)
-    : null;
   const replay = !historical && !tags.msgid && serverTime !== null && connection.history.session?.consumeReplay(message);
-  if (!replay) emitMessage(connection, message);
-  if (echo?.kind === 'message' && echo.action?.state === 'confirmed') echo.receipt?.settle('confirmed');
+  if (!replay) emitMessage(connection, message, receipt?.id);
+  receipt?.settle('confirmed');
   if (replay) return;
   if (!historical && prefix && handleNickservAutoJoinMessage(connection, rawTarget, nick, payload)) {
     connection.history.session?.discover();

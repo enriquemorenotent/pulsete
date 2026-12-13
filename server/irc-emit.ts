@@ -72,10 +72,11 @@ export const emitState = (connection: IrcStateContext) => {
   });
 };
 
-export const emitMessage = (connection: IrcStateContext, message: MessageInput) => {
+export const emitMessage = (connection: IrcStateContext, message: MessageInput, outgoingId?: string) => {
   emitEvent(connection, {
     type: 'message',
     message,
+    ...(outgoingId ? { outgoingId } : {}),
     currentNick: connection.lifecycle.currentNick,
     altNicks: connection.profile.altNicks,
   });

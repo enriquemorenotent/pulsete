@@ -124,8 +124,12 @@ const toActions = (message: ServerMessage): Action[] => {
         requestId: message.requestId,
         message: message.message,
       }];
-    case 'message.append':
-      return [{ type: 'append-message', message: message.message }];
+    case 'message.append': {
+      // Remove the exact attempt in the same store batch as its confirmed line.
+      // The separate draft update can arrive a frame later.
+      const append: Action = { type: 'append-message', message: message.message };
+      return message.outgoingId ? [{ type: 'confirm-outgoing', id: message.outgoingId }, append] : [append];
+    }
     case 'message.upsert':
       return [{ type: 'upsert-message', message: message.message }];
     case 'message.pin.updated':
